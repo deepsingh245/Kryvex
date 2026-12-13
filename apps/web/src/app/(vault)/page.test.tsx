@@ -95,6 +95,31 @@ describe("Home", () => {
   beforeEach(() => {
     searchParamsGet.mockReset();
     searchParamsGet.mockImplementation(() => null);
+    localStorage.clear();
+  });
+
+  it("keeps the chosen layout across remounts (persisted preference)", () => {
+    mockVaultItems({ items: [loginItem()] });
+    const { unmount } = render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "One by one" }));
+    expect(localStorage.getItem("kryvex-vault-view")).toBe("list");
+    unmount();
+
+    render(<Home />);
+    expect(screen.getByRole("button", { name: "One by one" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
+  });
+
+  it("gives every All-at-once card a direct Edit link", () => {
+    mockVaultItems({ items: [loginItem()] });
+    render(<Home />);
+    expect(screen.getByRole("link", { name: "Edit GitHub" })).toHaveAttribute(
+      "href",
+      "/item/item1/edit",
+    );
   });
 
   it("shows the empty-vault message with no items", () => {

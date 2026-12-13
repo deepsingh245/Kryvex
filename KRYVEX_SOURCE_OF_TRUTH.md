@@ -183,6 +183,15 @@ build spec §18.
 | App Check enforcement stays off for extension-required flows until Chrome extensions have a supported attestation strategy or explicit reviewed exception | The existing reCAPTCHA design is web-page-specific; blindly enforcing it would break the extension without proving the extension client is genuine | docs/DEPLOYMENT.md, apps/extension/PRIVACY.md |
 | Dense list view generalized from Email/Login to every category except the Files bucket (image/pdf/file), via one field-config-driven `TypeDenseList`; secret fields stay masked behind `SecretField` reveal and keep clipboard auto-clear | Same friction as the Email case applied to every type; driving it from `ITEM_TYPE_FIELD_CONFIG` avoids a bespoke list per type. Attachments have nothing copyable inline | apps/web/src/components/vault/TypeDenseList.tsx, (vault)/page.tsx |
 | Add/Edit form regrouped into "Details" and "Organize" sections with a sticky Save/Cancel bar and an in-memory "Unsaved changes" hint; Edit moved to the Item Detail header, Delete left alone at the bottom | Old form put Tags above the real fields and Save at the very end of long forms; Edit and Delete shared equal weight side by side | packages/ui/src/components/ItemForm.tsx, item/[id]/page.tsx, item/[id]/edit/page.tsx |
+| Web lock state starts at a new `INITIALIZING` status (`initializingLockState`); route gates wait instead of treating the first render as signed out. Mobile keeps `SIGNED_OUT` as its initial state | Firebase restores a session asynchronously; the old SIGNED_OUT start bounced every refresh of a vault page to the public site | packages/vault/src/lockStateMachine.ts, apps/web (vault)/layout.tsx |
+| `FIREBASE_SIGNED_OUT` wipes key buffers in the reducer; web `signOut()` also clears pending unlock key, KDF/profile prefetch, settings, biometric envelope and the account's encrypted IndexedDB item cache | Every sign-out path (button, revoked session, other tab) must clear key material; shared-device safety for the ciphertext cache | lockStateMachine.ts, apps/web/src/providers/VaultProvider.tsx |
+| Argon2id runs in a Web Worker with progress reporting (same @noble/hashes implementation and parameters, main-thread fallback); KDF params prefetched on email blur; unlock reuses a profile read started at lock time | Measured Argon2 at 2.4-4.7 s per run on desktop; the UI froze for that long. A worker can't make it faster but keeps the app responsive; WASM Argon2 deferred (new crypto dependency) | apps/web/src/workers/kdf.worker.ts, src/lib/kdfClient.ts, docs/DEVELOPMENT.md 7a |
+| Auth redirects carry `?next=`, validated same-origin/path-only and never an auth page; signed-out vault visits go to `/sign-in` (not `/welcome`) | Return users to where they were after a session ends; `next` is attacker-controllable so open redirects must be impossible | apps/web/src/lib/nextPath.ts |
+| Vault list layout (All at once / One by one) persists per device in localStorage key `kryvex-vault-view` | Non-sensitive UI preference that must be readable synchronously before first render (no flicker); no backend change needed | apps/web/src/hooks/useVaultViewPreference.ts |
+| Installed-PWA shell: viewport-fit=cover, single theme-color meta retargeted to the resolved theme, safe-area insets, bottom tab bar, maskable icons, app-shell service worker that only caches same-origin static assets and an offline page (never Firebase/API/vault traffic) | Native-feeling Android PWA with system bars matching the theme, without caching anything that could carry vault data | apps/web/public/{sw.js,manifest.webmanifest}, src/app/layout.tsx |
+| `settings.lockOnBackground` (optional, absent = true): Settings > Security toggle for locking when the app/tab is hidden; saved immediately. When off, the inactivity timeout is still enforced by wall-clock on return | Users asked to choose; default unchanged (lock). Phones freeze timers in hidden pages, so turning it off must not mean "never auto-locks" | packages/types + validation userProfile, apps/web VaultProvider + settings |
+| Add/Edit item form has a desktop layout at lg+: two-column fields, sticky side panel with summary + Save/Cancel, Ctrl/Cmd+S. Phones/tablets keep the stacked form. One ItemForm (`layout` prop), not a second form | Desktop edit looked like a stretched phone screen; one implementation keeps validation/submit identical across layouts | packages/ui ItemForm.tsx, apps/web item/[id]/edit, item/new |
+| Mobile visual style kept calm: neutral icon tiles (no per-type colors/gradients), standard radii, no added shadows, semibold titles; layout, icons and fixes from the mobile pass retained | Feedback: the first pass looked too playful for a password manager | apps/web components, packages/ui primitives |
 
 ## 13. Known limitations
 
@@ -1047,3 +1056,14 @@ category except the Files bucket (images/PDFs/files), replacing the separate
 Login/Email dense lists with one `TypeDenseList`; the Add/Edit item form is
 sectioned with a sticky action bar; Item Detail's Edit action moved into the
 header. No data-model, crypto, sync, or Firestore change.
+
+Mobile/PWA pass (Nov 2026): web gained an `INITIALIZING` lock state (no
+more refresh bounce), validated return-to-page after sign-in/unlock, a
+hardened Log Out (also in Settings), a persisted vault layout preference,
+Edit on every All-at-once card, a native-style phone shell (header order
+menu/logo/theme, bottom tab bar, safe areas, theme-matched system bars),
+an app-shell service worker, and redesigned vault/detail/generator/
+settings screens. Login: Argon2 moved to a Web Worker with progress and
+KDF params are prefetched; numbers and the WASM recommendation are in
+`docs/DEVELOPMENT.md` §7a. No data-model, Firestore rules or KDF parameter
+change.

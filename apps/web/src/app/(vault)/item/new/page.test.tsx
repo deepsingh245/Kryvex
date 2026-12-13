@@ -67,6 +67,8 @@ function mockUseVault() {
     unlockWithBiometric: vi.fn(),
     enableBiometric: vi.fn(),
     disableBiometric: vi.fn(),
+    signedOutExplicitly: false,
+    prefetchKdfParams: vi.fn(),
   });
 }
 
@@ -90,6 +92,8 @@ describe("NewItemPage", () => {
       unlockWithBiometric: vi.fn(),
       enableBiometric: vi.fn(),
       disableBiometric: vi.fn(),
+      signedOutExplicitly: false,
+      prefetchKdfParams: vi.fn(),
     });
     mockVaultItems();
     mockedUseCreateAttachment.mockReturnValue(vi.fn());
@@ -116,6 +120,8 @@ describe("NewItemPage", () => {
       unlockWithBiometric: vi.fn(),
       enableBiometric: vi.fn(),
       disableBiometric: vi.fn(),
+      signedOutExplicitly: false,
+      prefetchKdfParams: vi.fn(),
     });
     mockVaultItems(createItem);
     mockedUseCreateAttachment.mockReturnValue(vi.fn());
@@ -156,6 +162,8 @@ describe("NewItemPage", () => {
       unlockWithBiometric: vi.fn(),
       enableBiometric: vi.fn(),
       disableBiometric: vi.fn(),
+      signedOutExplicitly: false,
+      prefetchKdfParams: vi.fn(),
     });
     mockVaultItems(createItem);
     mockedUseCreateAttachment.mockReturnValue(createAttachment);

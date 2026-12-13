@@ -1,23 +1,74 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus, SlidersHorizontal, Vault as VaultIcon, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   Alert,
   buttonVariants,
+  cn,
   EmptyState,
+  IconButton,
   SearchInput,
+  SegmentedControl,
+  Sheet,
   Skeleton,
 } from "@kryvex/ui";
 import { selectVisibleItems } from "@kryvex/vault";
+import { PageHero } from "@/components/layout/PageHero";
 import { VaultDashboard } from "@/components/vault/dashboard/VaultDashboard";
 import { useIsTabletUp } from "@/hooks/useMediaQuery";
 import { ItemCard } from "@/components/vault/ItemCard";
 import { TypeDenseList } from "@/components/vault/TypeDenseList";
 import { useVaultItems } from "@/hooks/useVaultItems";
+import {
+  useVaultViewPreference,
+  type VaultView,
+} from "@/hooks/useVaultViewPreference";
 import { useVault } from "@/providers/VaultProvider";
+
+const VIEW_OPTIONS: readonly { value: VaultView; label: string }[] = [
+  { value: "dense", label: "All at once" },
+  { value: "list", label: "One by one" },
+];
+
+const FILTER_CHIP =
+  "flex min-h-10 items-center rounded-full border px-3.5 text-sm font-medium transition-colors";
+
+const FILTER_LINKS: {
+  label: string;
+  href: string;
+  active: (type: string | null, favorites: boolean) => boolean;
+}[] = [
+  { label: "All items", href: "/", active: (t, f) => !t && !f },
+  { label: "Favorites", href: "/?favorites=true", active: (_t, f) => f },
+  { label: "Logins", href: "/?type=login", active: (t) => t === "login" },
+  { label: "Emails", href: "/?type=email", active: (t) => t === "email" },
+  {
+    label: "Secure Notes",
+    href: "/?type=secureNote",
+    active: (t) => t === "secureNote",
+  },
+  { label: "Cards", href: "/?type=card", active: (t) => t === "card" },
+  {
+    label: "Identities",
+    href: "/?type=identity",
+    active: (t) => t === "identity",
+  },
+  { label: "API Keys", href: "/?type=apiKey", active: (t) => t === "apiKey" },
+  {
+    label: "Recovery Codes",
+    href: "/?type=recoveryCodes",
+    active: (t) => t === "recoveryCodes",
+  },
+  {
+    label: "Government IDs",
+    href: "/?type=governmentId",
+    active: (t) => t === "governmentId",
+  },
+  { label: "Files", href: "/?type=files", active: (t) => t === "files" },
+];
 
 const CATEGORY_HEADINGS: Record<string, string> = {
   login: "Logins",
@@ -51,10 +102,11 @@ export default function Home() {
 
   const [query, setQuery] = useState("");
   const [tagFilter, setTagFilter] = useState<string | undefined>(undefined);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   // Available for every category except the Files bucket (image/pdf/file
-  // have nothing copyable inline) — defaults to the dense view so users can
-  // scan every credential without clicking into each item.
-  const [denseView, setDenseView] = useState<"dense" | "list">("dense");
+  // have nothing copyable inline). Persisted per device until the user
+  // changes it — see useVaultViewPreference.
+  const [view, setView] = useVaultViewPreference();
   const hasDenseView = typeFilter !== "files";
 
   const visible = useMemo(() => {
@@ -116,53 +168,138 @@ export default function Home() {
     );
   }
 
+  const subtitle = loading
+    ? "Loading your vault…"
+    : heading === "Your vault"
+      ? "All your saved accounts in one secure place."
+      : `${visible.length} ${visible.length === 1 ? "item" : "items"}`;
+
   return (
-    <main className="flex flex-1 flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-semibold text-foreground">{heading}</h1>
-        <div className="flex items-center gap-3">
-          <SearchInput
-            placeholder="Search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="w-full sm:w-64"
-          />
-          <Link
-            href={typeFilter ? `/item/new?type=${typeFilter}` : "/item/new"}
-            className={buttonVariants({ variant: "primary" })}
-          >
-            <Plus className="h-4 w-4" strokeWidth={2} />
-            Add
-          </Link>
-        </div>
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 px-4 pt-5 pb-6 sm:px-8 sm:py-8">
+      <PageHero icon={VaultIcon} title={heading} subtitle={subtitle} />
+
+      <div className="flex items-center gap-2.5">
+        <SearchInput
+          placeholder="Search accounts…"
+          aria-label="Search accounts"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          containerClassName="min-w-0 flex-1"
+        />
+        <Link
+          href={typeFilter ? `/item/new?type=${typeFilter}` : "/item/new"}
+          className={buttonVariants({
+            variant: "primary",
+            className: "shrink-0",
+          })}
+        >
+          <Plus className="h-4 w-4" strokeWidth={2} />
+          Add
+        </Link>
       </div>
 
-      {hasDenseView && (
-        <div className="flex items-center gap-1 self-start rounded-md border border-border p-0.5">
-          <button
-            type="button"
-            onClick={() => setDenseView("dense")}
-            className={
-              denseView === "dense"
-                ? "rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground"
-                : "rounded-md px-2.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:text-foreground"
-            }
-          >
-            All at once
-          </button>
-          <button
-            type="button"
-            onClick={() => setDenseView("list")}
-            className={
-              denseView === "list"
-                ? "rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground"
-                : "rounded-md px-2.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:text-foreground"
-            }
-          >
-            One by one
-          </button>
-        </div>
+      <div className="flex items-center gap-2">
+        {hasDenseView && (
+          <SegmentedControl
+            aria-label="Vault layout"
+            value={view}
+            onChange={setView}
+            options={VIEW_OPTIONS}
+            fill={false}
+            className="[&_button]:px-3.5"
+          />
+        )}
+        <div className="flex-1" />
+        <IconButton
+          variant="surface"
+          aria-label={tagFilter ? `Filters (tag: ${tagFilter})` : "Filters"}
+          onClick={() => setFiltersOpen(true)}
+          className="relative"
+        >
+          <SlidersHorizontal className="h-4.5 w-4.5" strokeWidth={1.75} />
+          {tagFilter && (
+            <span
+              aria-hidden="true"
+              className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary"
+            />
+          )}
+        </IconButton>
+      </div>
+
+      {tagFilter && (
+        <button
+          type="button"
+          onClick={() => setTagFilter(undefined)}
+          className="flex w-fit items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1.5 text-xs font-medium text-primary"
+        >
+          Tag: {tagFilter}
+          <X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+          <span className="sr-only">(clear tag filter)</span>
+        </button>
       )}
+
+      <Sheet
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        title="Filters"
+        side="bottom"
+        closeLabel="Close filters"
+      >
+        <div className="flex flex-col gap-5">
+          <section className="flex flex-col gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+              Show
+            </h3>
+            <div className="flex flex-wrap gap-2">
+              {FILTER_LINKS.map(({ label, href, active }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={() => setFiltersOpen(false)}
+                  className={cn(
+                    FILTER_CHIP,
+                    active(typeFilter, favoritesOnly)
+                      ? "border-transparent bg-primary text-primary-foreground"
+                      : "border-border text-text-secondary hover:text-foreground",
+                  )}
+                >
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </section>
+          {allTags.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+                Tags
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {allTags.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    aria-pressed={tagFilter === tag}
+                    onClick={() => {
+                      setTagFilter((current) =>
+                        current === tag ? undefined : tag,
+                      );
+                      setFiltersOpen(false);
+                    }}
+                    className={cn(
+                      FILTER_CHIP,
+                      tagFilter === tag
+                        ? "border-transparent bg-primary text-primary-foreground"
+                        : "border-border text-text-secondary hover:text-foreground",
+                    )}
+                  >
+                    {tag}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      </Sheet>
 
       {loadError && <Alert variant="destructive">{loadError}</Alert>}
 
@@ -179,31 +316,10 @@ export default function Home() {
         </Link>
       )}
 
-      {allTags.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          {allTags.map((tag) => (
-            <button
-              key={tag}
-              type="button"
-              onClick={() =>
-                setTagFilter((current) => (current === tag ? undefined : tag))
-              }
-              className={
-                tagFilter === tag
-                  ? "rounded-full border border-transparent bg-primary px-3 py-1 text-xs font-medium text-primary-foreground"
-                  : "rounded-full border border-border px-3 py-1 text-xs font-medium text-text-secondary transition-colors hover:border-border-strong hover:text-foreground"
-              }
-            >
-              {tag}
-            </button>
-          ))}
-        </div>
-      )}
-
       {loading && (
         <div className="flex flex-col gap-2">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-[60px] w-full rounded-lg" />
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-16 w-full rounded-lg" />
           ))}
         </div>
       )}
@@ -223,7 +339,7 @@ export default function Home() {
         />
       )}
 
-      {hasDenseView && denseView === "dense" ? (
+      {hasDenseView && view === "dense" ? (
         <TypeDenseList
           items={visible}
           onToggleFavorite={(id) => void toggleFavorite(id)}

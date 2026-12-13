@@ -5,6 +5,8 @@ interface LogoProps {
   className?: string;
   markSize?: number;
   showWordmark?: boolean;
+  /** e.g. "hidden sm:inline" to drop the wordmark on very narrow headers. */
+  wordmarkClassName?: string;
 }
 
 /**
@@ -15,6 +17,7 @@ export function Logo({
   className,
   markSize = 32,
   showWordmark = true,
+  wordmarkClassName,
 }: LogoProps) {
   return (
     <div className={cn("flex items-center gap-2.5", className)}>
@@ -26,7 +29,12 @@ export function Logo({
         className="shrink-0 object-contain"
       />
       {showWordmark && (
-        <span className="text-base font-bold tracking-[0.18em] text-foreground">
+        <span
+          className={cn(
+            "text-base font-bold tracking-[0.18em] text-foreground",
+            wordmarkClassName,
+          )}
+        >
           KRYVEX
         </span>
       )}

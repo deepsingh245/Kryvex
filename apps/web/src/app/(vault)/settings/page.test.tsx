@@ -1,4 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import SettingsPage from "./page";
 import { useVault } from "@/providers/VaultProvider";
@@ -39,6 +45,8 @@ function mockVault(overrides: Partial<ReturnType<typeof useVault>> = {}) {
     unlockWithBiometric: vi.fn(),
     enableBiometric: vi.fn(),
     disableBiometric: vi.fn(),
+    signedOutExplicitly: false,
+    prefetchKdfParams: vi.fn(),
     ...overrides,
   });
 }
@@ -70,6 +78,62 @@ describe("SettingsPage", () => {
       clipboardClearSeconds: 30,
       biometricUnlockEnabled: false,
     });
+  });
+
+  it("confirms Log Out before calling the shared signOut", async () => {
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    mockVault({ signOut });
+    render(<SettingsPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Log Out" }));
+    const dialog = screen.getByRole("dialog", { name: "Log out of Kryvex?" });
+    expect(signOut).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Log out" }));
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+  });
+
+  it("switches tabs to show security and appearance settings", () => {
+    const lock = vi.fn();
+    mockVault({ lock });
+    render(<SettingsPage />);
+    fireEvent.click(screen.getByRole("tab", { name: "Security" }));
+    expect(
+      screen.getByRole("switch", { name: "Biometric unlock" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Lock" }));
+    expect(lock).toHaveBeenCalledWith("manual");
+    fireEvent.click(screen.getByRole("tab", { name: "Appearance" }));
+    expect(screen.getByRole("group", { name: "Theme" })).toBeInTheDocument();
+  });
+
+  it("toggles lock-when-leaving-the-app and saves it immediately", async () => {
+    const updateSettings = vi.fn().mockResolvedValue(undefined);
+    mockVault({ updateSettings });
+    render(<SettingsPage />);
+    fireEvent.click(screen.getByRole("tab", { name: "Security" }));
+    const toggle = screen.getByRole("switch", {
+      name: "Lock when leaving the app",
+    });
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(updateSettings).toHaveBeenCalledWith({ lockOnBackground: false }),
+    );
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("reverts the lock-when-leaving toggle if saving fails", async () => {
+    const updateSettings = vi.fn().mockRejectedValue(new Error("offline"));
+    mockVault({ updateSettings });
+    render(<SettingsPage />);
+    fireEvent.click(screen.getByRole("tab", { name: "Security" }));
+    const toggle = screen.getByRole("switch", {
+      name: "Lock when leaving the app",
+    });
+    fireEvent.click(toggle);
+    expect(
+      await screen.findByText("Couldn't save that setting. Please try again."),
+    ).toBeInTheDocument();
+    expect(toggle).toHaveAttribute("aria-checked", "true");
   });
 
   it("shows an error when saving fails", async () => {

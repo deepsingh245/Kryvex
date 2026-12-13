@@ -1,10 +1,18 @@
 "use client";
 
 import { Plus, Sparkles, Trash2 } from "lucide-react";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import type { CustomField, ItemContent, ItemType } from "@kryvex/types";
 import { itemContentSchema } from "@kryvex/validation";
 import { ITEM_TYPE_FIELD_CONFIG, type ItemFieldConfig } from "../fieldConfig";
+import { cn } from "../lib/utils";
 import { BooleanField } from "./BooleanField";
 import { Button } from "./ui/button";
 import { CopyableTextField } from "./CopyableTextField";
@@ -27,7 +35,23 @@ export interface ItemFormProps {
   /** Error from the caller's save attempt (e.g. a failed write), shown in
    * the same spot as validation errors, right above the action bar. */
   submitError?: string | null | undefined;
+  /**
+   * "stacked" (default): single column with a sticky bottom action bar —
+   * phones/tablets. "desktop": two-column fields plus a sticky side panel
+   * holding `aside` and the Save/Cancel actions, with Ctrl/Cmd+S to save.
+   */
+  layout?: "stacked" | "desktop";
+  /** Desktop only: summary content shown above the actions in the side panel. */
+  aside?: ReactNode;
 }
+
+// Field kinds that need the full row in the desktop two-column grid.
+const WIDE_KINDS = new Set<ItemFieldConfig["kind"]>([
+  "multiline",
+  "multiUrl",
+  "codeList",
+  "boolean",
+]);
 
 interface RecoveryCode {
   code: string;
@@ -77,7 +101,16 @@ export function ItemForm({
   submitting,
   clipboardClearSeconds,
   submitError,
+  layout = "stacked",
+  aside,
 }: ItemFormProps) {
+  const desktop = layout === "desktop";
+  const formRef = useRef<HTMLFormElement>(null);
+  const [isMac] = useState(
+    () =>
+      typeof navigator !== "undefined" &&
+      /Mac|iPhone|iPad/.test(navigator.platform),
+  );
   const [title, setTitle] = useState(initialContent?.title ?? "");
   // Only rendered/submitted for type === "governmentId" — the one
   // deliberate exception to every other type's "no standalone Notes
@@ -109,6 +142,20 @@ export function ItemForm({
   const [initialSnapshot] = useState(snapshot);
 
   const config = ITEM_TYPE_FIELD_CONFIG[type];
+
+  // Desktop convention: Ctrl/Cmd+S saves (and stops the browser's own
+  // "Save page" dialog). Keyboard-driven, so deliberately no animation.
+  useEffect(() => {
+    if (!desktop) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (!submitting) formRef.current?.requestSubmit();
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [desktop, submitting]);
 
   function updateFixed(key: string, value: unknown) {
     setFixedFields((prev) => ({ ...prev, [key]: value }));
@@ -330,112 +377,203 @@ export function ItemForm({
   const dirty = snapshot() !== initialSnapshot;
   const shownError = error ?? submitError ?? null;
 
-  return (
-    // noValidate: we show our own itemContentSchema-driven error message
-    // (below) rather than the browser's native required-field tooltip —
-    // without this, native constraint validation silently blocks the
-    // submit event before handleSubmit (and our error message) ever runs.
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-      <FormSection title="Details">
-        <TextField label="Title" value={title} required onChange={setTitle} />
-        {type === "governmentId" && (
+  // Desktop puts short fields side by side; long-form ones take the row.
+  function cell(key: string, wide: boolean, node: ReactNode) {
+    if (!desktop) return node;
+    return (
+      <div key={key} className={wide ? "col-span-2" : "col-span-1"}>
+        {node}
+      </div>
+    );
+  }
+
+  const details = (
+    <FormSection
+      title="Details"
+      bodyClassName={
+        desktop ? "grid grid-cols-2 gap-x-5 gap-y-4" : "flex flex-col gap-4"
+      }
+    >
+      {cell(
+        "title",
+        true,
+        <TextField label="Title" value={title} required onChange={setTitle} />,
+      )}
+      {type === "governmentId" &&
+        cell(
+          "notes",
+          true,
           <MultilineField
             label="Notes"
             value={notes}
             onChange={setNotes}
             rows={3}
-          />
+          />,
         )}
-        {config.map((field) => renderFixedField(field))}
-      </FormSection>
-
-      <FormSection
-        title="Organize"
-        description="Optional — tags and any extra fields you want to keep with this item."
-      >
-        {showTags && (
-          <TagsInput
-            label="Tags"
-            values={tags}
-            onChange={setTags}
-            placeholder="Add a tag and press Enter"
-          />
-        )}
-        {showCustomFields && (
-          <CustomFieldsEditor
-            fields={customFields}
-            onChange={setCustomFields}
-            clipboardClearSeconds={clipboardClearSeconds}
-          />
-        )}
-        {(!showTags || !showCustomFields) && (
-          <div className="flex flex-wrap gap-2">
-            {!showTags && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setShowTags(true)}
-              >
-                <Plus className="h-4 w-4" strokeWidth={1.75} />
-                Add tags
-              </Button>
-            )}
-            {!showCustomFields && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setShowCustomFields(true)}
-              >
-                <Plus className="h-4 w-4" strokeWidth={1.75} />
-                Add custom field
-              </Button>
-            )}
-          </div>
-        )}
-      </FormSection>
-
-      {shownError && (
-        <p
-          role="alert"
-          className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
-          {shownError}
-        </p>
+      {config.map((field) =>
+        cell(
+          field.key,
+          WIDE_KINDS.has(field.kind) ||
+            (field.key === "password" && showGenerator),
+          renderFixedField(field),
+        ),
       )}
+    </FormSection>
+  );
+
+  const organize = (
+    <FormSection
+      title="Organize"
+      description="Optional — tags and any extra fields you want to keep with this item."
+    >
+      {showTags && (
+        <TagsInput
+          label="Tags"
+          values={tags}
+          onChange={setTags}
+          placeholder="Add a tag and press Enter"
+        />
+      )}
+      {showCustomFields && (
+        <CustomFieldsEditor
+          fields={customFields}
+          onChange={setCustomFields}
+          clipboardClearSeconds={clipboardClearSeconds}
+        />
+      )}
+      {(!showTags || !showCustomFields) && (
+        <div className="flex flex-wrap gap-2">
+          {!showTags && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowTags(true)}
+            >
+              <Plus className="h-4 w-4" strokeWidth={1.75} />
+              Add tags
+            </Button>
+          )}
+          {!showCustomFields && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowCustomFields(true)}
+            >
+              <Plus className="h-4 w-4" strokeWidth={1.75} />
+              Add custom field
+            </Button>
+          )}
+        </div>
+      )}
+    </FormSection>
+  );
+
+  const errorBlock = shownError && (
+    <p
+      role="alert"
+      className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+    >
+      {shownError}
+    </p>
+  );
+
+  const status = (
+    <p
+      aria-live="polite"
+      className="flex min-w-0 items-center gap-2 truncate text-xs font-medium text-text-secondary"
+    >
+      {dirty ? (
+        <>
+          <span
+            aria-hidden
+            className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning"
+          />
+          Unsaved changes
+        </>
+      ) : initialContent ? (
+        "No changes yet"
+      ) : null}
+    </p>
+  );
+
+  const saveButton = (
+    <Button
+      type="submit"
+      variant="primary"
+      disabled={submitting}
+      className={cn(desktop && "w-full")}
+    >
+      {submitting ? "Saving…" : "Save"}
+    </Button>
+  );
+  const cancelButton = (
+    <Button
+      type="button"
+      variant={desktop ? "secondary" : "ghost"}
+      onClick={onCancel}
+      disabled={submitting}
+      className={cn(desktop && "w-full")}
+    >
+      Cancel
+    </Button>
+  );
+
+  if (desktop) {
+    return (
+      <form
+        ref={formRef}
+        onSubmit={handleSubmit}
+        noValidate
+        className="grid grid-cols-[minmax(0,1fr)_20rem] items-start gap-8"
+      >
+        <div className="flex min-w-0 flex-col gap-5">
+          {details}
+          {organize}
+        </div>
+        <aside className="sticky top-6 flex flex-col gap-4">
+          {aside}
+          <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+            {status}
+            {errorBlock}
+            {saveButton}
+            {cancelButton}
+            <p className="text-center text-xs text-text-muted">
+              Press{" "}
+              <kbd className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-text-secondary">
+                {isMac ? "⌘S" : "Ctrl+S"}
+              </kbd>{" "}
+              to save
+            </p>
+          </div>
+        </aside>
+      </form>
+    );
+  }
+
+  return (
+    // noValidate: we show our own itemContentSchema-driven error message
+    // (below) rather than the browser's native required-field tooltip —
+    // without this, native constraint validation silently blocks the
+    // submit event before handleSubmit (and our error message) ever runs.
+    <form
+      ref={formRef}
+      onSubmit={handleSubmit}
+      noValidate
+      className="flex flex-col gap-4"
+    >
+      {details}
+      {organize}
+      {errorBlock}
 
       {/* Sticky so Save/Cancel stay reachable on long forms instead of
           sitting below the fold. */}
-      <div className="sticky bottom-4 z-10 mt-2 flex items-center justify-between gap-3 rounded-lg border border-border bg-card/90 px-4 py-3 shadow-md backdrop-blur supports-[backdrop-filter]:bg-card/75">
-        <p
-          aria-live="polite"
-          className="flex min-w-0 items-center gap-2 truncate text-xs font-medium text-text-secondary"
-        >
-          {dirty ? (
-            <>
-              <span
-                aria-hidden
-                className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning"
-              />
-              Unsaved changes
-            </>
-          ) : initialContent ? (
-            "No changes yet"
-          ) : null}
-        </p>
+      <div className="sticky bottom-[max(1rem,calc(var(--safe-bottom,0px)+0.5rem))] z-10 mt-2 flex items-center justify-between gap-3 rounded-lg border border-border bg-card/90 px-4 py-3 shadow-md backdrop-blur supports-backdrop-filter:bg-card/75">
+        {status}
         <div className="flex shrink-0 gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onCancel}
-            disabled={submitting}
-          >
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" disabled={submitting}>
-            {submitting ? "Saving…" : "Save"}
-          </Button>
+          {cancelButton}
+          {saveButton}
         </div>
       </div>
     </form>
@@ -445,17 +583,19 @@ export function ItemForm({
 function FormSection({
   title,
   description,
+  bodyClassName = "flex flex-col gap-4",
   children,
 }: {
   title: string;
   description?: string;
+  bodyClassName?: string;
   children: ReactNode;
 }) {
   const headingId = useId();
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 shadow-sm sm:p-5"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 sm:p-5"
     >
       <div className="flex flex-col gap-0.5">
         <h2
@@ -468,7 +608,7 @@ function FormSection({
           <p className="text-xs text-text-secondary">{description}</p>
         )}
       </div>
-      {children}
+      <div className={bodyClassName}>{children}</div>
     </section>
   );
 }

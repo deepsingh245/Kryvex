@@ -1,13 +1,15 @@
 "use client";
 
-import { Pencil, Star, Trash2 } from "lucide-react";
+import { Calendar, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { secureLogger } from "@kryvex/security";
-import { Button, buttonVariants, cn, Dialog, ItemTypeBadge } from "@kryvex/ui";
+import { Button, buttonVariants, Dialog, ItemTypeBadge } from "@kryvex/ui";
 import { BackLink } from "@/components/layout/BackLink";
+import { formatItemDate } from "@/components/vault/dashboard/itemMeta";
 import { ItemDetailBody } from "@/components/vault/ItemDetailBody";
+import { FavoriteButton, ItemTile } from "@/components/vault/ItemRow";
 import { useVaultItems } from "@/hooks/useVaultItems";
 import { useVault } from "@/providers/VaultProvider";
 
@@ -57,40 +59,39 @@ export default function ItemDetailPage() {
     }
   }
 
+  const created = formatItemDate(item.createdAt);
+  const updated = formatItemDate(item.updatedAt);
+
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-6 sm:px-8 sm:py-8">
-      <BackLink href="/" label="Back to vault" />
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 pt-5 pb-6 sm:px-8 sm:py-8">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <ItemTypeBadge type={item.type} />
+        <BackLink href="/" label="Back to vault" />
+        {!item.decryptFailed && (
+          <Link
+            href={`/item/${item.id}/edit`}
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
+          >
+            <Pencil className="h-4 w-4" strokeWidth={1.75} />
+            Edit
+          </Link>
+        )}
+      </div>
+
+      <div className="flex items-center gap-3">
+        <ItemTile item={item} size="lg" />
+        <div className="min-w-0 flex-1">
           <h1 className="truncate text-xl font-semibold text-foreground">
             {item.decryptFailed ? "Unable to decrypt" : item.content.title}
           </h1>
+          <div className="mt-1">
+            <ItemTypeBadge type={item.type} />
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => void toggleFavorite(item.id)}
-            aria-label={item.favorite ? "Unfavorite" : "Favorite"}
-            aria-pressed={item.favorite}
-            className="flex h-9 w-9 items-center justify-center rounded-md text-text-muted transition-[color,background-color,transform] duration-150 ease-out hover:bg-surface-2 hover:text-foreground active:scale-[0.94]"
-          >
-            <Star
-              className={cn("h-4.5 w-4.5", item.favorite && "text-warning")}
-              strokeWidth={1.75}
-              fill={item.favorite ? "currentColor" : "none"}
-            />
-          </button>
-          {!item.decryptFailed && (
-            <Link
-              href={`/item/${item.id}/edit`}
-              className={buttonVariants({ variant: "secondary", size: "sm" })}
-            >
-              <Pencil className="h-4 w-4" strokeWidth={1.75} />
-              Edit
-            </Link>
-          )}
-        </div>
+        <FavoriteButton
+          size="md"
+          favorite={item.favorite}
+          onToggle={() => void toggleFavorite(item.id)}
+        />
       </div>
 
       <ItemDetailBody
@@ -98,18 +99,41 @@ export default function ItemDetailPage() {
         clipboardClearSeconds={settings?.clipboardClearSeconds}
       />
 
+      {(created || updated) && (
+        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5 border-t border-border pt-4 text-sm">
+          {created && (
+            <>
+              <dt className="flex items-center gap-2 text-text-secondary">
+                <Calendar className="h-4 w-4" strokeWidth={1.75} />
+                Created
+              </dt>
+              <dd className="text-foreground">{created}</dd>
+            </>
+          )}
+          {updated && (
+            <>
+              <dt className="flex items-center gap-2 text-text-secondary">
+                <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
+                Updated
+              </dt>
+              <dd className="text-foreground">{updated}</dd>
+            </>
+          )}
+        </dl>
+      )}
+
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
 
-      <div className="flex justify-end border-t border-border pt-5">
+      <div className="border-t border-border pt-4">
         <Button
           type="button"
-          variant="ghost"
+          variant="secondary"
           size="sm"
-          className="text-destructive hover:border-destructive/30 hover:bg-destructive/10"
+          className="border-destructive/50 text-destructive hover:border-destructive hover:bg-destructive/10"
           onClick={() => setConfirmOpen(true)}
         >
           <Trash2 className="h-4 w-4" strokeWidth={1.75} />

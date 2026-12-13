@@ -463,7 +463,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       // B's key with A's identity. Sign A out first (also drops A's
       // biometric copy, same as a normal sign-out).
       if (
-        state.status !== "SIGNED_OUT" &&
+        "user" in state &&
         state.user.email?.toLowerCase() !== email.toLowerCase()
       ) {
         await value.signOut();

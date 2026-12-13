@@ -34,6 +34,8 @@ function baseVault(overrides: Partial<ReturnType<typeof useVault>> = {}) {
     unlockWithBiometric: vi.fn(),
     enableBiometric: vi.fn(),
     disableBiometric: vi.fn(),
+    signedOutExplicitly: false,
+    prefetchKdfParams: vi.fn(),
     ...overrides,
   };
 }
@@ -59,9 +61,27 @@ describe("UnlockPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
 
     await waitFor(() =>
-      expect(unlock).toHaveBeenCalledWith("correct-horse-battery"),
+      expect(unlock).toHaveBeenCalledWith(
+        "correct-horse-battery",
+        expect.any(Function),
+      ),
     );
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+  });
+
+  it("returns to the validated next page after unlocking", async () => {
+    window.history.replaceState(null, "", "/unlock?next=%2Fsettings");
+    const unlock = vi.fn().mockResolvedValue(undefined);
+    mockedUseVault.mockReturnValue(baseVault({ unlock }));
+    render(<UnlockPage />);
+
+    fireEvent.change(screen.getByLabelText("Master password"), {
+      target: { value: "correct-horse-battery" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/settings"));
+    window.history.replaceState(null, "", "/");
   });
 
   it("shows a generic error when unlock fails", async () => {
@@ -100,5 +120,14 @@ describe("UnlockPage", () => {
     );
     render(<UnlockPage />);
     expect(replace).toHaveBeenCalledWith("/");
+  });
+  it("offers a way to switch accounts from a locked session", () => {
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    mockedUseVault.mockReturnValue(baseVault({ signOut }));
+    render(<UnlockPage />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Use a different account" }),
+    );
+    expect(signOut).toHaveBeenCalledTimes(1);
   });
 });

@@ -249,6 +249,55 @@ Phase 1 onward:
   review step in build spec §63 having been done and noted in the PR/commit
   description.
 
+## 7a. Sign-in / unlock performance
+
+**Measuring.** Open any page with `?perf=1` (sticks for the tab), then sign
+in or unlock: the console prints a table of step durations —
+`getKdfParams`, `argon2id`, `firebaseSignIn`, `profileRead` and the total.
+Durations and step names only; never inputs, emails or key material. The
+same marks show in DevTools' Performance panel as `kryvex:*` measures.
+
+**Where the time goes.** Steps are inherently sequential (salt → Argon2 →
+Firebase auth → profile unwrap), so the floor is one Argon2 run plus ~4
+network round trips:
+
+| Step             | Kind           | Notes                                                                                                                                                                                           |
+| ---------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getKdfParams`   | Cloud Function | Cold start when idle (no `minInstances`); server does `getUserByEmail` + a Firestore read                                                                                                       |
+| `argon2id`       | CPU            | **Dominant cost.** Pure-JS Argon2id, m=64 MiB, t=3. Measured 2.4–4.7 s per run on a desktop CPU (Node 24, same `@noble/hashes` 2.4.0 build); mid-range Android phones are typically 2–4× slower |
+| `firebaseSignIn` | network ×2     | `signInWithPassword` + Firebase's own `accounts:lookup`                                                                                                                                         |
+| `profileRead`    | Firestore      | First Firestore op of the session (connection setup)                                                                                                                                            |
+
+**What changed (Nov 2026).**
+
+- Argon2 runs in a Web Worker (`apps/web/src/workers/kdf.worker.ts`), with
+  a main-thread fallback. Same implementation and parameters. It is **not
+  faster**, but the UI no longer freezes and the button shows real progress.
+- KDF parameters are prefetched when the email field loses focus, so the
+  Cloud Function round trip (including any cold start) overlaps with typing
+  the password.
+- The worker is prewarmed when the sign-in/unlock page mounts.
+- Unlock reuses a profile read started when the vault locked, instead of
+  reading it after the password is submitted. If decryption fails and the
+  prefetched salt is stale (password changed or recovered elsewhere), it
+  re-reads once.
+- Refreshing a vault page (or reopening the installed app) now goes
+  straight to Unlock and back to the same page. It used to bounce a
+  still-signed-in user to `/welcome`, from where the natural next tap was a
+  full Sign in (extra Cloud Function call + Firebase auth) rather than an
+  Unlock.
+
+**Not changed, and why.** KDF parameters, App Check, rate limiting and the
+Firestore `kdfParams` floor are untouched. Lowering Argon2 cost for speed
+is out of scope by design.
+
+**Recommended next step.** Most of the remaining wall-clock is Argon2 CPU
+time. A WebAssembly Argon2id (same algorithm and parameters) is typically
+several times faster than pure JS, especially on phones. It's a new crypto
+dependency, so it needs a decisions-log entry and a security review. The
+remainder is hosting: a `minInstances: 1` on `getKdfParams` removes cold
+starts for a small monthly cost.
+
 ## 8. Contributing workflow (once code exists)
 
 1. Read `CLAUDE.md` and `KRYVEX_SOURCE_OF_TRUTH.md` first.

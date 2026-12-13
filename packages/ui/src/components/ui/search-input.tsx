@@ -4,10 +4,13 @@ import { cn } from "../../lib/utils";
 
 const SearchInput = React.forwardRef<
   HTMLInputElement,
-  Omit<React.ComponentProps<"input">, "type">
->(({ className, ...props }, ref) => {
+  Omit<React.ComponentProps<"input">, "type"> & {
+    /** Classes for the wrapper (e.g. `flex-1` inside a toolbar row). */
+    containerClassName?: string;
+  }
+>(({ className, containerClassName, ...props }, ref) => {
   return (
-    <div className="relative">
+    <div className={cn("relative", containerClassName)}>
       <Search
         className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
         strokeWidth={1.75}

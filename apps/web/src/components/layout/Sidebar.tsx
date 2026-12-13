@@ -51,7 +51,7 @@ function NavLink({
     <Link
       href={href}
       className={cn(
-        "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+        "flex min-h-11 items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors md:min-h-9",
         active
           ? "bg-primary/10 text-primary"
           : "text-text-secondary hover:bg-surface-2 hover:text-foreground",
@@ -125,7 +125,7 @@ export function SidebarNav() {
         <button
           type="button"
           onClick={() => lock("manual")}
-          className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-2 hover:text-foreground"
+          className="flex min-h-11 items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-2 hover:text-foreground md:min-h-9"
         >
           <Lock className="h-4 w-4 shrink-0" strokeWidth={1.75} />
           Lock Vault
@@ -133,10 +133,10 @@ export function SidebarNav() {
         <button
           type="button"
           onClick={() => void signOut()}
-          className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+          className="flex min-h-11 items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 md:min-h-9"
         >
           <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-          Sign out
+          Log out
         </button>
       </div>
     </>

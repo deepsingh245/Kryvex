@@ -66,6 +66,27 @@ condition — a user can be fully signed in to Firebase with a locked vault.
 Implementation uses an explicit state machine (not scattered booleans like
 `isLoggedIn`/`isUnlocked`), per build spec §61.
 
+**`INITIALIZING` (web).** `apps/web` starts in `INITIALIZING`
+(`initializingLockState`), not `SIGNED_OUT`: Firebase restores a persisted
+session asynchronously, and route gates that treated the first render as
+signed out bounced every refreshed page to the public site. Gates wait (and
+render a skeleton) until the first `FIREBASE_SIGNED_IN`/`FIREBASE_SIGNED_OUT`.
+`apps/mobile` still starts at `SIGNED_OUT` (unchanged).
+
+**Sign-out wipes keys.** `FIREBASE_SIGNED_OUT` from `UNLOCKED` now
+`wipeBytes` the stretched key and Vault Encryption Key in the reducer itself
+(same best-effort wipe as `LOCK_REQUESTED`), so every sign-out path — Log Out
+button, revoked session, another tab — clears them. The web provider's
+`signOut()` additionally clears the in-flight unlock key, cached KDF
+parameters/profile, settings, the biometric envelope and this account's
+encrypted IndexedDB item cache.
+
+**Return-to-page.** When the `(vault)` gate redirects to `/sign-in` or
+`/unlock` it appends `?next=<path>`; after authenticating the user lands back
+there. `next` is attacker-controllable, so only same-origin, path-only values
+that aren't auth pages are honored (`apps/web/src/lib/nextPath.ts`). An
+explicit Log Out returns to plain `/sign-in`.
+
 ## 3. Data flow (create → sync → read on another device)
 
 ```

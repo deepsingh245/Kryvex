@@ -140,6 +140,8 @@ beforeEach(() => {
     unlockWithBiometric: vi.fn(),
     enableBiometric: vi.fn(),
     disableBiometric: vi.fn(),
+    signedOutExplicitly: false,
+    prefetchKdfParams: vi.fn(),
   });
   mockedCreateIndexedDbItemStore.mockReturnValue(createFakeLocalStore());
   mockedUseOnlineStatus.mockReturnValue(true);

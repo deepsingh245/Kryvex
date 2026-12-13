@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import VaultLayout from "./layout";
 import { useVault } from "@/providers/VaultProvider";
 
@@ -30,22 +30,63 @@ function mockVault(overrides: Partial<ReturnType<typeof useVault>> = {}) {
     unlockWithBiometric: vi.fn(),
     enableBiometric: vi.fn(),
     disableBiometric: vi.fn(),
+    signedOutExplicitly: false,
+    prefetchKdfParams: vi.fn(),
     ...overrides,
   });
 }
 
 describe("VaultLayout", () => {
-  it("redirects to /welcome when SIGNED_OUT", () => {
+  beforeEach(() => {
+    replace.mockReset();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("redirects to /sign-in when SIGNED_OUT", () => {
     mockVault({ state: { status: "SIGNED_OUT" } });
     render(
       <VaultLayout>
         <p>content</p>
       </VaultLayout>,
     );
-    expect(replace).toHaveBeenCalledWith("/welcome");
+    expect(replace).toHaveBeenCalledWith("/sign-in");
   });
 
-  it("redirects to /unlock when AUTHENTICATED_LOCKED", () => {
+  it("carries the current page as next when the session ended", () => {
+    window.history.replaceState(null, "", "/item/abc?x=1");
+    mockVault({ state: { status: "SIGNED_OUT" } });
+    render(
+      <VaultLayout>
+        <p>content</p>
+      </VaultLayout>,
+    );
+    expect(replace).toHaveBeenCalledWith("/sign-in?next=%2Fitem%2Fabc%3Fx%3D1");
+  });
+
+  it("drops next after an explicit Log Out", () => {
+    window.history.replaceState(null, "", "/settings");
+    mockVault({ state: { status: "SIGNED_OUT" }, signedOutExplicitly: true });
+    render(
+      <VaultLayout>
+        <p>content</p>
+      </VaultLayout>,
+    );
+    expect(replace).toHaveBeenCalledWith("/sign-in");
+  });
+
+  it("waits without redirecting while the session is INITIALIZING", () => {
+    mockVault({ state: { status: "INITIALIZING" } });
+    render(
+      <VaultLayout>
+        <p>content</p>
+      </VaultLayout>,
+    );
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByText("content")).not.toBeInTheDocument();
+  });
+
+  it("redirects to /unlock (with next) when AUTHENTICATED_LOCKED", () => {
+    window.history.replaceState(null, "", "/generator");
     mockVault({
       state: {
         status: "AUTHENTICATED_LOCKED",
@@ -57,7 +98,7 @@ describe("VaultLayout", () => {
         <p>content</p>
       </VaultLayout>,
     );
-    expect(replace).toHaveBeenCalledWith("/unlock");
+    expect(replace).toHaveBeenCalledWith("/unlock?next=%2Fgenerator");
   });
 
   it("renders the sidebar and children when UNLOCKED", () => {
@@ -78,6 +119,12 @@ describe("VaultLayout", () => {
     expect(screen.getByText("vault content")).toBeInTheDocument();
     expect(screen.getByText("All Items")).toBeInTheDocument();
     expect(screen.getByText("Lock Vault")).toBeInTheDocument();
+    const tabs = screen.getByRole("navigation", { name: "Primary" });
+    expect(tabs).toHaveTextContent(/Vault.*Generator.*Settings.*More/);
+    expect(screen.getByRole("link", { name: "Vault" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("does not render children while UNLOCKING", () => {

@@ -1,25 +1,135 @@
 "use client";
 
-import { Fingerprint } from "lucide-react";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import {
+  Check,
+  ClipboardClock,
+  EyeOff,
+  Fingerprint,
+  Lock,
+  LogOut,
+  Palette,
+  Settings as SettingsIcon,
+  ShieldCheck,
+  SlidersHorizontal,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  useEffect,
+  useId,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { secureLogger } from "@kryvex/security";
-import { Button, Dialog, Label, Select } from "@kryvex/ui";
+import {
+  Button,
+  Dialog,
+  Select,
+  Switch,
+  Tabs,
+  tabPanelProps,
+  type TabItem,
+} from "@kryvex/ui";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { BackLink } from "@/components/layout/BackLink";
+import { PageHero } from "@/components/layout/PageHero";
 import { ThemeSelector } from "@/components/layout/ThemeToggle";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { hasBiometricEnrollment, isBiometricSupported } from "@/lib/biometric";
 import { useVault } from "@/providers/VaultProvider";
 
 const AUTO_LOCK_OPTIONS = [1, 5, 15, 30, 60];
 const CLIPBOARD_CLEAR_OPTIONS = [10, 30, 60, 120];
 
+type SettingsTab = "general" | "security" | "appearance";
+const TABS: readonly TabItem<SettingsTab>[] = [
+  { value: "general", label: "General", icon: SlidersHorizontal },
+  { value: "security", label: "Security", icon: ShieldCheck },
+  { value: "appearance", label: "Appearance", icon: Palette },
+];
+
+function SettingBlock({
+  icon: Icon,
+  htmlFor,
+  title,
+  children,
+}: {
+  icon: LucideIcon;
+  htmlFor: string;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <label
+        htmlFor={htmlFor}
+        className="flex items-center gap-2.5 text-sm font-medium text-foreground"
+      >
+        <Icon
+          className="h-5 w-5 text-text-secondary"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
+        {title}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+function ActionCard({
+  icon: Icon,
+  iconClassName,
+  title,
+  titleId,
+  description,
+  children,
+}: {
+  icon: LucideIcon;
+  iconClassName?: string;
+  title: string;
+  titleId?: string;
+  description: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-4">
+      <Icon
+        className={iconClassName ?? "h-5 w-5 shrink-0 text-text-secondary"}
+        strokeWidth={1.75}
+        aria-hidden="true"
+      />
+      <div className="min-w-0 flex-1">
+        <p id={titleId} className="text-sm font-medium text-foreground">
+          {title}
+        </p>
+        <p className="mt-0.5 text-sm text-text-secondary">{description}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 // Gating (SIGNED_OUT/AUTHENTICATED_LOCKED redirects) now lives once in
 // ../layout.tsx, shared by every route in this group.
 export default function SettingsPage() {
-  const { state, settings, updateSettings, enableBiometric, disableBiometric } =
-    useVault();
+  const {
+    state,
+    settings,
+    updateSettings,
+    enableBiometric,
+    disableBiometric,
+    lock,
+    signOut,
+  } = useVault();
+  const online = useOnlineStatus();
   const autoLockId = useId();
   const clipboardId = useId();
+  const tabsId = useId();
+  const biometricLabelId = useId();
+  const [tab, setTab] = useState<SettingsTab>("general");
+  const [logOutOpen, setLogOutOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   // Lazy initial state, not a synchronous setState-in-effect: by the time
   // this page renders (only reachable once ../layout.tsx confirms
   // UNLOCKED), `settings` is already populated by VaultProvider's
@@ -30,6 +140,12 @@ export default function SettingsPage() {
   const [clipboardClearSeconds, setClipboardClearSeconds] = useState(
     () => settings?.clipboardClearSeconds ?? 30,
   );
+  const [lockOnBackground, setLockOnBackground] = useState(
+    () => settings?.lockOnBackground ?? true,
+  );
+  const [lockOnBackgroundBusy, setLockOnBackgroundBusy] = useState(false);
+  const [securityError, setSecurityError] = useState<string | null>(null);
+  const lockOnBackgroundLabelId = useId();
   const [biometricSupported, setBiometricSupported] = useState(false);
   const [biometricEnrolled, setBiometricEnrolled] = useState(false);
   const [biometricDialogOpen, setBiometricDialogOpen] = useState(false);
@@ -115,108 +231,263 @@ export default function SettingsPage() {
     }
   }
 
+  async function handleLockOnBackgroundToggle(next: boolean) {
+    setSecurityError(null);
+    setLockOnBackground(next);
+    setLockOnBackgroundBusy(true);
+    try {
+      await updateSettings({ lockOnBackground: next });
+    } catch {
+      secureLogger.error("Failed to save lock-on-background setting");
+      setLockOnBackground(!next);
+      setSecurityError("Couldn't save that setting. Please try again.");
+    } finally {
+      setLockOnBackgroundBusy(false);
+    }
+  }
+
+  function handleBiometricToggle(next: boolean) {
+    setBiometricError(null);
+    if (next) setBiometricDialogOpen(true);
+    else void handleDisableBiometric();
+  }
+
+  async function handleLogOut() {
+    setLoggingOut(true);
+    try {
+      // The (vault) layout sends the now signed-out user to /sign-in.
+      await signOut();
+    } catch {
+      secureLogger.error("Log out failed");
+      setLoggingOut(false);
+    }
+  }
+
+  const biometricAvailable = biometricSupported || biometricEnrolled;
+  const savedAutoLock = settings?.autoLockMinutes ?? 5;
+
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col gap-6 px-4 py-10 sm:px-8 md:max-w-xl">
-      <BackLink href="/" label="Back to vault" />
-      <h1 className="text-2xl font-semibold text-foreground">Settings</h1>
-      <div className="flex flex-col gap-1.5">
-        <Label>Appearance</Label>
-        <ThemeSelector />
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-5 px-4 pt-5 pb-6 sm:px-8 sm:py-8">
+      <div className="flex items-center justify-between gap-3">
+        <BackLink href="/" label="Back to vault" />
+        <Button
+          type="button"
+          variant="secondary"
+          className="border-destructive/50 text-destructive hover:border-destructive hover:bg-destructive/10"
+          onClick={() => setLogOutOpen(true)}
+        >
+          <LogOut className="h-4 w-4" strokeWidth={1.75} />
+          Log Out
+        </Button>
       </div>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={autoLockId}>Lock after inactivity</Label>
-          <Select
-            id={autoLockId}
-            value={autoLockMinutes}
-            onChange={(value) => setAutoLockMinutes(Number(value))}
-          >
-            {AUTO_LOCK_OPTIONS.map((minutes) => (
-              <option key={minutes} value={minutes}>
-                {minutes} {minutes === 1 ? "minute" : "minutes"}
-              </option>
-            ))}
-          </Select>
-        </div>
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={clipboardId}>Clear clipboard after</Label>
-          <Select
-            id={clipboardId}
-            value={clipboardClearSeconds}
-            onChange={(value) => setClipboardClearSeconds(Number(value))}
-          >
-            {CLIPBOARD_CLEAR_OPTIONS.map((seconds) => (
-              <option key={seconds} value={seconds}>
-                {seconds} seconds
-              </option>
-            ))}
-          </Select>
-        </div>
+      <PageHero
+        icon={SettingsIcon}
+        title="Settings"
+        subtitle="Customize your vault experience."
+      />
 
-        <div className="flex flex-col gap-2">
-          <Label>Biometric unlock</Label>
-          {!biometricSupported && !biometricEnrolled ? (
-            <p className="text-sm text-text-secondary">
-              Not available: this browser or device doesn&apos;t support secure
-              biometric unlock. Your master password always works.
+      <Tabs
+        idBase={tabsId}
+        aria-label="Settings sections"
+        value={tab}
+        onValueChange={setTab}
+        items={TABS}
+        className="self-start"
+      />
+
+      {tab === "general" && (
+        <form
+          {...tabPanelProps(tabsId, "general")}
+          onSubmit={handleSubmit}
+          className="flex flex-col gap-5 outline-none"
+        >
+          <SettingBlock
+            icon={Lock}
+            htmlFor={autoLockId}
+            title="Lock after inactivity"
+          >
+            <Select
+              id={autoLockId}
+              value={autoLockMinutes}
+              onChange={(value) => setAutoLockMinutes(Number(value))}
+            >
+              {AUTO_LOCK_OPTIONS.map((minutes) => (
+                <option key={minutes} value={minutes}>
+                  {minutes} {minutes === 1 ? "minute" : "minutes"}
+                </option>
+              ))}
+            </Select>
+          </SettingBlock>
+
+          <SettingBlock
+            icon={ClipboardClock}
+            htmlFor={clipboardId}
+            title="Clear clipboard after"
+          >
+            <Select
+              id={clipboardId}
+              value={clipboardClearSeconds}
+              onChange={(value) => setClipboardClearSeconds(Number(value))}
+            >
+              {CLIPBOARD_CLEAR_OPTIONS.map((seconds) => (
+                <option key={seconds} value={seconds}>
+                  {seconds} seconds
+                </option>
+              ))}
+            </Select>
+          </SettingBlock>
+
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
             </p>
-          ) : biometricEnrolled ? (
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-sm text-text-secondary">
-                Enabled on this device. Signing out removes it.
-              </p>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={biometricBusy}
-                onClick={() => void handleDisableBiometric()}
-              >
-                Disable
-              </Button>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-sm text-text-secondary">
-                Unlock this device with your fingerprint or face instead of
-                typing the master password.
-              </p>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setBiometricDialogOpen(true)}
-              >
-                <Fingerprint className="h-4 w-4" strokeWidth={1.75} />
-                Enable
-              </Button>
-            </div>
           )}
+          {saved && !error && (
+            <p role="status" className="text-sm text-success">
+              Settings saved.
+            </p>
+          )}
+
+          <Button
+            type="submit"
+            variant="primary"
+            className="w-full sm:w-auto sm:self-start"
+            disabled={submitting}
+          >
+            <Check className="h-4 w-4" strokeWidth={2} />
+            {submitting ? "Saving…" : "Save Changes"}
+          </Button>
+        </form>
+      )}
+
+      {tab === "security" && (
+        <div
+          {...tabPanelProps(tabsId, "security")}
+          className="flex flex-col gap-3 outline-none"
+        >
+          <ActionCard
+            icon={EyeOff}
+            title="Lock when leaving the app"
+            titleId={lockOnBackgroundLabelId}
+            description={
+              lockOnBackground
+                ? "Locks the vault as soon as you switch to another app or browser tab."
+                : `Stays unlocked when you switch away; still locks after ${savedAutoLock} ${savedAutoLock === 1 ? "minute" : "minutes"} of inactivity.`
+            }
+          >
+            <Switch
+              aria-labelledby={lockOnBackgroundLabelId}
+              checked={lockOnBackground}
+              disabled={lockOnBackgroundBusy}
+              onCheckedChange={(next) =>
+                void handleLockOnBackgroundToggle(next)
+              }
+              className="-my-1.5"
+            />
+          </ActionCard>
+          {securityError && (
+            <p role="alert" className="text-sm text-destructive">
+              {securityError}
+            </p>
+          )}
+
+          <ActionCard
+            icon={Fingerprint}
+            iconClassName="h-5 w-5 shrink-0 text-primary"
+            title="Biometric unlock"
+            titleId={biometricLabelId}
+            description={
+              !biometricAvailable
+                ? "Not available: this browser or device doesn’t support secure biometric unlock. Your master password always works."
+                : biometricEnrolled
+                  ? "Enabled on this device. Logging out removes it."
+                  : "Unlock this device with your fingerprint or face instead of typing the master password."
+            }
+          >
+            <Switch
+              aria-labelledby={biometricLabelId}
+              checked={biometricEnrolled}
+              disabled={!biometricAvailable || biometricBusy}
+              onCheckedChange={handleBiometricToggle}
+              className="-my-1.5"
+            />
+          </ActionCard>
           {biometricError && !biometricDialogOpen && (
             <p role="alert" className="text-sm text-destructive">
               {biometricError}
             </p>
           )}
+
+          <ActionCard
+            icon={Lock}
+            title="Lock vault now"
+            description="Stays signed in; unlock with your master password."
+          >
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => lock("manual")}
+            >
+              Lock
+            </Button>
+          </ActionCard>
         </div>
+      )}
 
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
+      {tab === "appearance" && (
+        <div
+          {...tabPanelProps(tabsId, "appearance")}
+          className="flex flex-col gap-3 outline-none"
+        >
+          <p className="flex items-center gap-2.5 text-sm font-medium text-foreground">
+            <Palette
+              className="h-5 w-5 text-text-secondary"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            Theme
+          </p>
+          <ThemeSelector />
+          <p className="text-sm text-text-secondary">
+            Applies immediately on this device.
+          </p>
+        </div>
+      )}
+
+      <Dialog
+        open={logOutOpen}
+        onOpenChange={setLogOutOpen}
+        title="Log out of Kryvex?"
+        description="You'll need your email and master password to sign in again. Biometric unlock and this device's encrypted vault cache are removed."
+      >
+        {!online && (
+          <p className="mb-4 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-foreground">
+            You&apos;re offline — changes that haven&apos;t synced yet will be
+            lost.
           </p>
         )}
-        {saved && !error && (
-          <p role="status" className="text-sm text-success">
-            Settings saved.
-          </p>
-        )}
-
-        <div className="flex gap-2">
-          <Button type="submit" variant="primary" disabled={submitting}>
-            {submitting ? "Saving…" : "Save"}
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setLogOutOpen(false)}
+            disabled={loggingOut}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() => void handleLogOut()}
+            disabled={loggingOut}
+          >
+            <LogOut className="h-4 w-4" strokeWidth={1.75} />
+            {loggingOut ? "Logging out…" : "Log out"}
           </Button>
         </div>
-      </form>
+      </Dialog>
 
       <Dialog
         open={biometricDialogOpen}

@@ -26,6 +26,7 @@ import {
 import { buttonVariants, cn } from "@kryvex/ui";
 import { Logo } from "@/components/brand/Logo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { MarketingAuthActions } from "./MarketingAuthActions";
 
 const BEFORE_ITEMS = [
   ["Browser passwords", "Saved in different places", KeyRound],
@@ -90,14 +91,14 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
 
 function MarketingHeader() {
   return (
-    <header className="sticky top-0 z-20 border-b border-border/70 bg-background/90 backdrop-blur">
-      <div className="mx-auto flex h-18 w-full max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-12">
+    <header className="sticky top-0 z-20 border-b border-border/70 bg-background/90 pt-(--safe-top) backdrop-blur">
+      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-2 px-4 sm:h-18 sm:px-8 lg:px-12">
         <Link
           href="/welcome"
           aria-label="Kryvex home"
-          className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-          <Logo markSize={30} />
+          <Logo markSize={30} wordmarkClassName="hidden min-[400px]:inline" />
         </Link>
 
         <nav
@@ -128,22 +129,7 @@ function MarketingHeader() {
         </nav>
 
         <div className="flex items-center gap-1 sm:gap-3">
-          <Link
-            href="/sign-in"
-            className="hidden rounded-md px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
-          >
-            Sign in
-          </Link>
-          <Link
-            href="/sign-up"
-            className={buttonVariants({
-              variant: "primary",
-              size: "sm",
-              className: "whitespace-nowrap",
-            })}
-          >
-            Create a free vault
-          </Link>
+          <MarketingAuthActions />
           <ThemeToggle />
         </div>
       </div>

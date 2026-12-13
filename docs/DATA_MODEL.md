@@ -286,9 +286,18 @@ interface UserProfileDocument {
     autoLockMinutes: number;
     clipboardClearSeconds: number;
     biometricUnlockEnabled: boolean;
+    lockOnBackground?: boolean; // lock when the app/tab is hidden; absent = true
   };
 }
 ```
+
+**`settings.lockOnBackground` is optional** (added Nov 2026): profiles
+written before it existed simply lack it, and every reader treats "absent"
+as `true` — the original always-lock-on-background behavior — so no
+migration is needed. It's a plaintext preference like the rest of
+`settings` (not vault content). With it `false`, web still enforces the
+inactivity timeout by wall-clock time when the app becomes visible again,
+since phones freeze timers in hidden pages.
 
 **`protectedVaultKey` is optional** (added Phase 2, implementing this
 document for the first time): the profile document is created at signup

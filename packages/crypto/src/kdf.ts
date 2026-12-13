@@ -41,6 +41,8 @@ export async function deriveKdfMaterial(
   masterPassword: string,
   salt: Uint8Array,
   params: KdfParams,
+  /** Reports 0..1 completion; purely informational, never sees key material. */
+  onProgress?: (progress: number) => void,
 ): Promise<{ masterKey: Uint8Array }> {
   const masterKey = await argon2idAsync(masterPassword, salt, {
     t: params.iterations,
@@ -49,6 +51,7 @@ export async function deriveKdfMaterial(
     version: params.version,
     dkLen: 32,
     asyncTick: 10,
+    ...(onProgress ? { onProgress } : {}),
   });
   return { masterKey };
 }

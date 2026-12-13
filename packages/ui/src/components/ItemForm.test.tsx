@@ -120,4 +120,35 @@ describe("ItemForm", () => {
       attachmentId: "att1",
     });
   });
+  it("desktop layout: side-panel actions and Ctrl+S save", () => {
+    const onSubmit = vi.fn();
+    const onCancel = vi.fn();
+    render(
+      <ItemForm
+        type="login"
+        layout="desktop"
+        aside={<p>Item summary</p>}
+        initialContent={{
+          type: "login",
+          title: "GitHub",
+          tags: [],
+          customFields: [],
+          username: "alice",
+          password: "hunter2",
+          websites: [],
+        }}
+        onSubmit={onSubmit}
+        onCancel={onCancel}
+      />,
+    );
+    expect(screen.getByText("Item summary")).toBeInTheDocument();
+    expect(screen.getByText("No changes yet")).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "s", ctrlKey: true });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ title: "GitHub" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
 });

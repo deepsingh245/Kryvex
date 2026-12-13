@@ -24,6 +24,12 @@ export interface UserProfileSettings {
   autoLockMinutes: number;
   clipboardClearSeconds: number;
   biometricUnlockEnabled: boolean;
+  /**
+   * Lock as soon as the app/tab is hidden (switching apps or tabs). Optional
+   * so profiles written before it existed stay valid; absent means `true`,
+   * the original always-on behavior.
+   */
+  lockOnBackground?: boolean | undefined;
 }
 
 export interface UserProfileDocument {

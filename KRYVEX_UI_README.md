@@ -610,6 +610,26 @@ Mobile:
 - bottom navigation where appropriate
 - sheets/drawers for secondary navigation
 
+**As built (web, below `md`):**
+
+- Sticky top bar, in order `[menu] [logo KRYVEX] ··· [theme toggle]`,
+  44px targets, padded by `env(safe-area-inset-top)`.
+- Bottom tab bar: Vault · Generator · Settings · More (More opens the same
+  nav as the menu, as a bottom sheet). Padded for the gesture/three-button
+  bar; hidden while typing and on full-screen add/edit forms.
+- Screen pattern: square back button (+ contextual action on the right),
+  then a hero (icon tile, bold title, one-line subtitle).
+- Installed PWA: `viewport-fit=cover`, one `<meta name="theme-color">`
+  retargeted to the resolved theme (`THEME_CHROME_COLORS` = `--background`)
+  so the status bar matches the header; `html` paints `--background` behind
+  the system bars; standalone mode disables pull-to-refresh.
+- Item icons: one neutral tile style with a per-type glyph; local glyphs
+  only — never remote site favicons (that would tell a third party which
+  services the user has). Keep the style calm: standard radii, no
+  gradients or extra shadows, semibold (not bold) titles.
+- Desktop (lg+) add/edit: two-column form with a sticky side panel
+  (summary, Save/Cancel, Ctrl/Cmd+S) — not the phone layout stretched.
+
 ---
 
 # 17. Core Components

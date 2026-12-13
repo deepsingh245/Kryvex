@@ -126,6 +126,8 @@ function setup(
     unlockWithBiometric: vi.fn(),
     enableBiometric: vi.fn(),
     disableBiometric: vi.fn(),
+    signedOutExplicitly: false,
+    prefetchKdfParams: vi.fn(),
   });
   mockedUseVaultItems.mockReturnValue({
     items,

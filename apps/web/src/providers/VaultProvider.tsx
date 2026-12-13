@@ -14,7 +14,6 @@ import {
   bytesToHex,
   decryptBytes,
   deriveAuthAndStretchedKey,
-  deriveKdfMaterial,
   encryptBytes,
   generateKdfSalt,
   generateKey,
@@ -42,7 +41,7 @@ import type { EncryptedEnvelope, UserProfileSettings } from "@kryvex/types";
 import { userProfileSettingsSchema } from "@kryvex/validation";
 import {
   formatRecoveryKey,
-  initialLockState,
+  initializingLockState,
   lockStateReducer,
   parseRecoveryKey,
   type LockState,
@@ -58,11 +57,18 @@ import {
   webFirebaseConfig,
   webFirebaseEmulatorEnv,
 } from "@/lib/firebaseConfig";
+import {
+  deriveKdfMaterialOffThread as deriveKdfMaterial,
+  type KdfProgressHandler,
+} from "@/lib/kdfClient";
+import { createIndexedDbItemStore } from "@/lib/localItemStore";
+import { perfFinishRun, perfStartRun, perfStep } from "@/lib/perf";
 
 const DEFAULT_SETTINGS: UserProfileSettings = {
   autoLockMinutes: 5,
   clipboardClearSeconds: 30,
   biometricUnlockEnabled: false,
+  lockOnBackground: true,
 };
 
 const MINUTES_TO_MS = 60_000;
@@ -103,15 +109,33 @@ interface RecoveryEnvelopeRecord {
 
 export type LockReason = "manual" | "timeout" | "background";
 
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
 interface VaultContextValue {
   state: LockState;
   settings: UserProfileSettings | undefined;
+  /** True after the user pressed Log Out (vs. a session that just ended). */
+  signedOutExplicitly: boolean;
   signUp: (
     email: string,
     masterPassword: string,
   ) => Promise<{ recoveryKey: string }>;
-  signIn: (email: string, masterPassword: string) => Promise<void>;
-  unlock: (masterPassword: string) => Promise<void>;
+  /**
+   * Starts the prelogin KDF-parameter lookup for an email ahead of submit so
+   * the Cloud Function round trip overlaps with typing the password.
+   */
+  prefetchKdfParams: (email: string) => void;
+  signIn: (
+    email: string,
+    masterPassword: string,
+    onProgress?: KdfProgressHandler,
+  ) => Promise<void>;
+  unlock: (
+    masterPassword: string,
+    onProgress?: KdfProgressHandler,
+  ) => Promise<void>;
   /** Unlocks using the device biometric enrolled via enableBiometric. */
   unlockWithBiometric: () => Promise<void>;
   /** Re-verifies the master password, then enrolls this device's biometric. */
@@ -130,13 +154,27 @@ interface VaultContextValue {
 const VaultContext = createContext<VaultContextValue | null>(null);
 
 export function VaultProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(lockStateReducer, initialLockState);
+  const [state, dispatch] = useReducer(lockStateReducer, initializingLockState);
   // Kept as local React state here, not part of the shared @kryvex/vault
   // LockState — same reasoning as `lock()`: avoids touching the reducer
   // apps/mobile also depends on.
   const [settings, setSettings] = useState<UserProfileSettings | undefined>(
     undefined,
   );
+  const [signedOutExplicitly, setSignedOutExplicitly] = useState(false);
+
+  // Salt/params only (what the prelogin endpoint already returns), keyed by
+  // normalized email. Cleared once used and on sign-out.
+  const kdfPrefetch = useRef(
+    new Map<string, Promise<KdfParamsRecord | null>>(),
+  );
+
+  // Profile read started as soon as the vault locks, so unlock usually
+  // doesn't wait on Firestore. See unlock() for the stale-profile retry.
+  const lockedProfile = useRef<{
+    uid: string;
+    promise: Promise<KdfParamsRecord | undefined>;
+  } | null>(null);
 
   // Set synchronously (before the sign-up/sign-in await) so it's already
   // populated by the time onAuthStateChanged's listener fires below,
@@ -160,6 +198,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         return;
       }
       dispatch({ type: "FIREBASE_SIGNED_IN", user });
+      setSignedOutExplicitly(false);
       const pending = pendingUnlock.current;
       if (pending) {
         pendingUnlock.current = null;
@@ -180,6 +219,20 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const lockedUid =
+    state.status === "AUTHENTICATED_LOCKED" ? state.user.uid : null;
+  useEffect(() => {
+    if (!lockedUid) return;
+    if (lockedProfile.current?.uid === lockedUid) return;
+    const promise = fetchUserProfileDocument(
+      getServices().firestore,
+      lockedUid,
+    ) as Promise<KdfParamsRecord | undefined>;
+    // Unlock re-fetches on failure; an unhandled rejection here is noise.
+    promise.catch(() => undefined);
+    lockedProfile.current = { uid: lockedUid, promise };
+  }, [lockedUid]);
+
   function lock(reason?: LockReason) {
     // Key-buffer wiping on lock lives in packages/vault's lockStateReducer
     // itself (LOCK_REQUESTED), not here — it always has the true current
@@ -192,8 +245,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   }
 
   // Auto-lock: active only while unlocked. Resets on any activity signal;
-  // locks immediately on tab-hidden (build spec §19's "background" case),
-  // or after AUTO_LOCK_TIMEOUT_MS of no activity.
+  // locks immediately on tab-hidden (build spec §19's "background" case)
+  // unless the user turned that off, and after the inactivity timeout.
+  const lockOnBackground =
+    settings?.lockOnBackground ?? DEFAULT_SETTINGS.lockOnBackground ?? true;
   useEffect(() => {
     if (state.status !== "UNLOCKED") return;
 
@@ -203,12 +258,21 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     const timer = autoLock.createInactivityTimer(timeoutMs, () => {
       lock("timeout");
     });
+    let lastActivity = Date.now();
 
     function handleActivity() {
+      lastActivity = Date.now();
       timer.reset();
     }
     function handleVisibilityChange() {
-      if (document.visibilityState === "hidden") lock("background");
+      if (document.visibilityState === "hidden") {
+        if (lockOnBackground) lock("background");
+        return;
+      }
+      // Back in view with background-lock off. Phones freeze timers in
+      // hidden pages, so the inactivity timer may never have fired: enforce
+      // the timeout by wall-clock time since the last real activity.
+      if (Date.now() - lastActivity >= timeoutMs) lock("timeout");
     }
 
     window.addEventListener("mousemove", handleActivity);
@@ -225,11 +289,32 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("touchstart", handleActivity);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [state.status, settings?.autoLockMinutes]);
+  }, [state.status, settings?.autoLockMinutes, lockOnBackground]);
+
+  function lookupKdfParams(email: string): Promise<KdfParamsRecord | null> {
+    const key = normalizeEmail(email);
+    let request = kdfPrefetch.current.get(key);
+    if (!request) {
+      request = resolveKdfParamsForEmail(
+        getServices().functions,
+        email,
+      ) as Promise<KdfParamsRecord | null>;
+      kdfPrefetch.current.set(key, request);
+      // A failed lookup must not stick around and poison the next attempt.
+      request.catch(() => kdfPrefetch.current.delete(key));
+    }
+    return request;
+  }
 
   const value: VaultContextValue = {
     state,
     settings,
+    signedOutExplicitly,
+
+    prefetchKdfParams(email) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return;
+      void lookupKdfParams(email).catch(() => undefined);
+    },
 
     async signUp(email, masterPassword) {
       const services = getServices();
@@ -274,74 +359,132 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       return { recoveryKey: formatRecoveryKey(recoveryKeyBytes) };
     },
 
-    async signIn(email, masterPassword) {
+    async signIn(email, masterPassword, onProgress) {
       const services = getServices();
-      const params = (await resolveKdfParamsForEmail(
-        services.functions,
-        email,
-      )) as KdfParamsRecord | null;
-      if (!params) {
-        // Same generic message as a wrong password — never reveal which.
-        throw new Error("Invalid email or password.");
+      perfStartRun();
+      try {
+        const params = await perfStep("getKdfParams", () =>
+          lookupKdfParams(email),
+        );
+        kdfPrefetch.current.delete(normalizeEmail(email));
+        if (!params) {
+          // Same generic message as a wrong password — never reveal which.
+          throw new Error("Invalid email or password.");
+        }
+        const { masterKey } = await perfStep("argon2id", () =>
+          deriveKdfMaterial(
+            masterPassword,
+            hexToBytes(params.kdfSalt),
+            params.kdfParams,
+            onProgress,
+          ),
+        );
+        const { authSecret, stretchedMasterKey } =
+          deriveAuthAndStretchedKey(masterKey);
+        wipeBytes(masterKey);
+        pendingUnlock.current = {
+          stretchedMasterKey,
+          resolveVaultKey: async (uid) => {
+            const profile = (await perfStep("profileRead", () =>
+              fetchUserProfileDocument(services.firestore, uid),
+            )) as KdfParamsRecord | undefined;
+            perfFinishRun("sign-in");
+            if (!profile?.protectedVaultKey) {
+              throw new Error("Unable to decrypt vault item.");
+            }
+            setSettings(parseSettings(profile.settings));
+            return decryptBytes(stretchedMasterKey, profile.protectedVaultKey);
+          },
+        };
+        await perfStep("firebaseSignIn", () =>
+          signInWithAuthSecret(services.auth, email, authSecret),
+        );
+      } catch (err) {
+        perfFinishRun("sign-in (failed)");
+        throw err;
       }
-      const { masterKey } = await deriveKdfMaterial(
-        masterPassword,
-        hexToBytes(params.kdfSalt),
-        params.kdfParams,
-      );
-      const { authSecret, stretchedMasterKey } =
-        deriveAuthAndStretchedKey(masterKey);
-      wipeBytes(masterKey);
-      pendingUnlock.current = {
-        stretchedMasterKey,
-        resolveVaultKey: async (uid) => {
-          const profile = (await fetchUserProfileDocument(
-            services.firestore,
-            uid,
-          )) as KdfParamsRecord | undefined;
-          if (!profile?.protectedVaultKey) {
-            throw new Error("Unable to decrypt vault item.");
-          }
-          setSettings(parseSettings(profile.settings));
-          return decryptBytes(stretchedMasterKey, profile.protectedVaultKey);
-        },
-      };
-      await signInWithAuthSecret(services.auth, email, authSecret);
     },
 
-    async unlock(masterPassword) {
+    async unlock(masterPassword, onProgress) {
       if (state.status !== "AUTHENTICATED_LOCKED") return;
       const services = getServices();
       const { user } = state;
-      dispatch({ type: "UNLOCK_REQUESTED" });
-      try {
-        const profile = (await fetchUserProfileDocument(
-          services.firestore,
-          user.uid,
-        )) as KdfParamsRecord | undefined;
-        if (!profile?.protectedVaultKey) throw new Error("Profile not found.");
-        const { masterKey } = await deriveKdfMaterial(
-          masterPassword,
-          hexToBytes(profile.kdfSalt),
-          profile.kdfParams,
+      const freshProfile = () =>
+        perfStep(
+          "profileRead",
+          () =>
+            fetchUserProfileDocument(services.firestore, user.uid) as Promise<
+              KdfParamsRecord | undefined
+            >,
+        );
+      const deriveStretched = async (profile: KdfParamsRecord) => {
+        const { masterKey } = await perfStep("argon2id", () =>
+          deriveKdfMaterial(
+            masterPassword,
+            hexToBytes(profile.kdfSalt),
+            profile.kdfParams,
+            onProgress,
+          ),
         );
         const { stretchedMasterKey } = deriveAuthAndStretchedKey(masterKey);
         wipeBytes(masterKey);
+        return stretchedMasterKey;
+      };
+
+      dispatch({ type: "UNLOCK_REQUESTED" });
+      perfStartRun();
+      try {
+        const prefetched =
+          lockedProfile.current?.uid === user.uid
+            ? lockedProfile.current.promise
+            : null;
+        let fromPrefetch = prefetched !== null;
+        let profile = await (prefetched ?? freshProfile()).catch(() => {
+          fromPrefetch = false;
+          return freshProfile();
+        });
+        if (!profile?.protectedVaultKey) throw new Error("Profile not found.");
+
+        let stretchedMasterKey = await deriveStretched(profile);
         // Local AEAD unwrap is the authoritative "wrong password" signal —
-        // a tag mismatch throws and is caught below. No need to
-        // re-authenticate against Firebase on every unlock; the user is
-        // already signed in (AUTHENTICATED_LOCKED implies that).
-        const vaultEncryptionKey = decryptBytes(
-          stretchedMasterKey,
-          profile.protectedVaultKey,
-        );
+        // a tag mismatch throws. No need to re-authenticate against Firebase
+        // on every unlock; AUTHENTICATED_LOCKED implies a signed-in user.
+        let vaultEncryptionKey: Uint8Array;
+        try {
+          vaultEncryptionKey = decryptBytes(
+            stretchedMasterKey,
+            profile.protectedVaultKey,
+          );
+        } catch (err) {
+          // The prefetched profile may predate a recovery/password change
+          // made on another device. Only if the salt actually changed is a
+          // second derivation warranted; otherwise it's a wrong password.
+          wipeBytes(stretchedMasterKey);
+          if (!fromPrefetch) throw err;
+          const latest = await freshProfile();
+          if (
+            !latest?.protectedVaultKey ||
+            latest.kdfSalt === profile.kdfSalt
+          ) {
+            throw err;
+          }
+          profile = latest;
+          stretchedMasterKey = await deriveStretched(latest);
+          vaultEncryptionKey = decryptBytes(
+            stretchedMasterKey,
+            latest.protectedVaultKey,
+          );
+        }
         setSettings(parseSettings(profile.settings));
+        lockedProfile.current = null;
+        perfFinishRun("unlock");
         dispatch({
           type: "UNLOCK_SUCCEEDED",
           stretchedMasterKey,
           vaultEncryptionKey,
         });
       } catch (err) {
+        perfFinishRun("unlock (failed)");
         dispatch({ type: "UNLOCK_FAILED" });
         throw err;
       }
@@ -503,10 +646,30 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     },
 
     async signOut() {
-      // Shared-device safety: a signed-out browser keeps no biometric
-      // envelope; the next sign-in (master password) can re-enroll.
-      await clearAllBiometric();
-      await signOutKryvex(getServices().auth);
+      const uid = "user" in state ? state.user.uid : null;
+      setSignedOutExplicitly(true);
+      // Key buffers are wiped by lockStateReducer on FIREBASE_SIGNED_OUT;
+      // everything held outside the reducer is cleared here.
+      const pending = pendingUnlock.current;
+      pendingUnlock.current = null;
+      if (pending) wipeBytes(pending.stretchedMasterKey);
+      lockedProfile.current = null;
+      kdfPrefetch.current.clear();
+      setSettings(undefined);
+      // Shared-device safety: a signed-out browser keeps neither a biometric
+      // envelope nor this account's encrypted item cache. The cache is
+      // cleared only after Firebase sign-out has stopped the item listener,
+      // so a late snapshot can't write records back in between.
+      await clearAllBiometric().catch(() => undefined);
+      try {
+        await signOutKryvex(getServices().auth);
+      } finally {
+        if (uid) {
+          await createIndexedDbItemStore()
+            .clear(uid)
+            .catch(() => undefined);
+        }
+      }
     },
   };
 

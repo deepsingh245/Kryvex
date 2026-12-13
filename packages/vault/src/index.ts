@@ -1,5 +1,6 @@
 export {
   initialLockState,
+  initializingLockState,
   isAuthenticated,
   isUnlocked,
   lockStateReducer,
