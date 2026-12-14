@@ -128,6 +128,33 @@ describe("firestore.rules — users/{uid} kdfParams floor", () => {
     );
   });
 
+  it("denies weak pending password-change KDF parameters", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context
+        .firestore()
+        .doc("users/alice")
+        .set(profile(VALID_KDF_PARAMS));
+    });
+    const aliceDb = testEnv.authenticatedContext("alice").firestore();
+    await assertFails(
+      aliceDb.doc("users/alice").set(
+        {
+          pendingCredentialChange: {
+            kdfSalt: "new-salt",
+            kdfParams: { ...VALID_KDF_PARAMS, iterations: 1 },
+            protectedVaultKey: {
+              v: 1,
+              alg: "AES-256-GCM",
+              nonce: "x",
+              ciphertext: "x",
+            },
+          },
+        },
+        { merge: true },
+      ),
+    );
+  });
+
   it("allows an update that doesn't touch kdfParams at all", async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       await context

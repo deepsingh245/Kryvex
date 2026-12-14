@@ -45,4 +45,15 @@ export interface UserProfileDocument {
   /** Encrypted navigation preferences; absent means the built-in layout. */
   sidebarLayout?: EncryptedEnvelope;
   sidebarLayoutRevision?: number;
+  /** VEK-encrypted name and optional contact phone. */
+  personalDetails?: EncryptedEnvelope;
+  personalDetailsRevision?: number;
+  /** Increments after a master-password change to invalidate device unlocks. */
+  credentialEpoch?: number;
+  /** Allows an interrupted Auth credential update to be completed safely. */
+  pendingCredentialChange?: {
+    kdfSalt: string;
+    kdfParams: KdfParams;
+    protectedVaultKey: EncryptedEnvelope;
+  };
 }

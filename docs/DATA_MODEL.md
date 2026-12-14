@@ -308,6 +308,19 @@ interface UserProfileDocument {
   };
   protectedVaultKey?: EncryptedEnvelope; // Vault Encryption Key wrapped by Stretched Master Key
   protectedVaultKeyByRecovery?: EncryptedEnvelope; // wrapped by Recovery Key, if set up
+  personalDetails?: EncryptedEnvelope; // VEK-encrypted name and optional contact phone
+  personalDetailsRevision?: number; // compare-and-swap revision
+  credentialEpoch?: number; // increments after a master-password change
+  pendingCredentialChange?: {
+    kdfSalt: string;
+    kdfParams: {
+      memoryKiB: number;
+      iterations: number;
+      parallelism: number;
+      version: number;
+    };
+    protectedVaultKey: EncryptedEnvelope;
+  }; // temporary dual-credential recovery state
   createdAt: Timestamp;
   settings: {
     autoLockMinutes: number;
@@ -330,6 +343,15 @@ since phones freeze timers in hidden pages.
 `settings.passwordChangeRemindersEnabled` is an optional, server-visible
 preference. Missing means off. The server never sees password ages, due item
 counts, titles, or reminder content; clients calculate those only after unlock.
+
+`personalDetails` contains only name and optional contact phone, encrypted on
+the client under the VEK; it is not a phone sign-in or recovery factor.
+`personalDetailsRevision` prevents silent cross-device overwrites. A missing
+envelope means both fields are blank. A sidebar link may contain an encrypted
+display `label`, while its `value` remains the category or tag filter.
+`pendingCredentialChange` holds a second salt and password-wrapped VEK during
+master-password updates; it contains no plaintext key or password. The
+prelogin function returns only its KDF parameters, never either envelope.
 
 The optional `sidebarLayout` profile field is an AES-256-GCM envelope encrypted
 with the Vault Encryption Key. Its plaintext contains ordered category/tag

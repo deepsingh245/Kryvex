@@ -27,4 +27,9 @@ export interface UserProfileDocument {
   kdfSalt: string;
   kdfParams: KdfParams;
   protectedVaultKeyByRecovery?: EncryptedEnvelope;
+  pendingCredentialChange?: {
+    kdfSalt: string;
+    kdfParams: KdfParams;
+    protectedVaultKey: EncryptedEnvelope;
+  };
 }

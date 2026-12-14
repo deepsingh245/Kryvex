@@ -30,6 +30,7 @@ const STORE_NAME = "enrollments";
 
 interface BiometricRecord {
   uid: string;
+  credentialEpoch?: number;
   credentialId: string; // base64
   prfSalt: string; // base64
   envelope: EncryptedEnvelope;
@@ -144,6 +145,7 @@ export async function enrollBiometric(
   uid: string,
   email: string,
   vaultEncryptionKey: Uint8Array,
+  credentialEpoch = 0,
 ): Promise<void> {
   if (!(await isBiometricSupported())) throw new BiometricUnsupportedError();
 
@@ -201,6 +203,7 @@ export async function enrollBiometric(
 
   const record: BiometricRecord = {
     uid,
+    credentialEpoch,
     credentialId: bytesToBase64(credentialId),
     prfSalt: bytesToBase64(prfSalt),
     envelope,
@@ -215,10 +218,19 @@ export async function enrollBiometric(
  * (in which case the stale enrollment is removed — master password remains
  * the way in).
  */
-export async function unlockWithBiometric(uid: string): Promise<Uint8Array> {
+export async function unlockWithBiometric(
+  uid: string,
+  credentialEpoch = 0,
+): Promise<Uint8Array> {
   const db = await getDb();
   const record = (await db.get(STORE_NAME, uid)) as BiometricRecord | undefined;
   if (!record) throw new BiometricUnsupportedError();
+  if ((record.credentialEpoch ?? 0) !== credentialEpoch) {
+    await clearBiometric(uid);
+    throw new BiometricUnsupportedError(
+      "Unlock with your new master password before enabling biometrics again.",
+    );
+  }
 
   const prfOutput = await evaluatePrf(
     base64ToBytes(record.credentialId),

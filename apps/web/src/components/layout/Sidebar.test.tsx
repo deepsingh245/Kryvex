@@ -7,7 +7,11 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams("view=tag"),
 }));
 vi.mock("@/providers/VaultProvider", () => ({
-  useVault: () => ({ lock: vi.fn(), signOut: vi.fn() }),
+  useVault: () => ({
+    state: { status: "SIGNED_OUT" },
+    lock: vi.fn(),
+    signOut: vi.fn(),
+  }),
 }));
 vi.mock("@/hooks/useSidebarLayout", () => ({
   useSidebarLayout: () => ({
@@ -30,7 +34,7 @@ describe("SidebarNav", () => {
     render(<SidebarNav />);
     expect(screen.getByRole("link", { name: "Logins" })).toHaveAttribute(
       "href",
-      "/?type=login",
+      "/?view=category",
     );
     expect(screen.getByText("Work")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "kryvex" })).toHaveAttribute(
@@ -38,7 +42,7 @@ describe("SidebarNav", () => {
       "/?view=tag",
     );
     expect(
-      screen.getByRole("link", { name: "Customize sidebar" }),
-    ).toHaveAttribute("href", "/sidebar");
+      screen.getByRole("button", { name: "Edit sidebar" }),
+    ).toBeInTheDocument();
   });
 });

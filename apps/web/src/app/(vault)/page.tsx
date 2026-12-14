@@ -1,18 +1,11 @@
 "use client";
 
-import {
-  Plus,
-  SlidersHorizontal,
-  Upload,
-  Vault as VaultIcon,
-  X,
-} from "lucide-react";
+import { SlidersHorizontal, Vault as VaultIcon, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   Alert,
-  buttonVariants,
   cn,
   EmptyState,
   IconButton,
@@ -31,6 +24,12 @@ import { VaultDashboard } from "@/components/vault/dashboard/VaultDashboard";
 import { useIsTabletUp } from "@/hooks/useMediaQuery";
 import { ItemCard } from "@/components/vault/ItemCard";
 import { PasswordReminderNotice } from "@/components/vault/PasswordReminderNotice";
+import {
+  AddMenu,
+  SortMenu,
+  type SortKey,
+} from "@/components/vault/VaultActionMenus";
+import { toDate } from "@/components/vault/dashboard/itemMeta";
 import { TypeDenseList } from "@/components/vault/TypeDenseList";
 import { useVaultItems } from "@/hooks/useVaultItems";
 import { useSidebarLayout } from "@/hooks/useSidebarLayout";
@@ -130,6 +129,7 @@ export default function Home() {
   const isTabletUp = useIsTabletUp();
 
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<SortKey>("recent");
   const [localTagFilter, setLocalTagFilter] = useState<string | undefined>();
   const tagFilter = savedTag ?? (viewId ? undefined : localTagFilter);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -193,11 +193,11 @@ export default function Home() {
 
   const heading =
     tagFilter && !typeFilter && !favoritesOnly
-      ? tagFilter
+      ? (savedLink?.label ?? tagFilter)
       : favoritesOnly
         ? "Favorites"
         : typeFilter
-          ? (CATEGORY_HEADINGS[typeFilter] ?? "Your vault")
+          ? (savedLink?.label ?? CATEGORY_HEADINGS[typeFilter] ?? "Your vault")
           : "Your vault";
 
   // Tablet and desktop get the dashboard; below `md` the original
@@ -234,6 +234,18 @@ export default function Home() {
     );
   }
 
+  const sortedVisible = sortPinnedItems(
+    [...visible].sort(
+      sort === "name"
+        ? (a, b) =>
+            (a.decryptFailed ? "" : a.content.title).localeCompare(
+              b.decryptFailed ? "" : b.content.title,
+            )
+        : (a, b) =>
+            (toDate(b.updatedAt)?.getTime() ?? 0) -
+            (toDate(a.updatedAt)?.getTime() ?? 0),
+    ),
+  );
   const subtitle = loading
     ? "Loading your vault…"
     : heading === "Your vault"
@@ -253,33 +265,16 @@ export default function Home() {
           onChange={(e) => setQuery(e.target.value)}
           containerClassName="min-w-0 flex-1"
         />
-        <Link
-          href="/import"
-          aria-label="Import items and backup"
-          className={buttonVariants({
-            variant: "secondary",
-            className: "shrink-0",
-          })}
-        >
-          <Upload className="h-4 w-4" />
-          Import
-        </Link>
-        <Link
-          href={
+        <SortMenu value={sort} onChange={setSort} />
+        <AddMenu
+          addHref={
             savedTag && viewId
               ? `/item/new?view=${encodeURIComponent(viewId)}`
               : typeFilter
                 ? `/item/new?type=${typeFilter}`
                 : "/item/new"
           }
-          className={buttonVariants({
-            variant: "primary",
-            className: "shrink-0",
-          })}
-        >
-          <Plus className="h-4 w-4" strokeWidth={2} />
-          Add
-        </Link>
+        />
       </div>
 
       <div className="flex items-center gap-2">
@@ -423,14 +418,14 @@ export default function Home() {
 
       {hasDenseView && view === "dense" ? (
         <TypeDenseList
-          items={visible}
+          items={sortedVisible}
           onToggleFavorite={(id) => void toggleFavorite(id)}
           onTogglePin={(id) => void togglePin(id)}
           clipboardClearSeconds={settings?.clipboardClearSeconds}
         />
       ) : (
         <ul className="flex flex-col gap-2">
-          {visible.map((item) => (
+          {sortedVisible.map((item) => (
             <ItemCard
               key={item.id}
               item={item}

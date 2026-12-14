@@ -29,6 +29,13 @@ vi.mock("@/hooks/useVaultItems", () => ({
 vi.mock("@/hooks/useCreateAttachment", () => ({
   useCreateAttachment: () => vi.fn(),
 }));
+vi.mock("@/hooks/useSidebarLayout", () => ({
+  useSidebarLayout: () => ({
+    layout: { version: 1, links: [], groups: [] },
+    revision: 0,
+    save: vi.fn(),
+  }),
+}));
 
 describe("ImportPage", () => {
   beforeEach(() => {

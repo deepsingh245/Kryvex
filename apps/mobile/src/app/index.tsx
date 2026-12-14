@@ -39,6 +39,9 @@ export default function HomeScreen() {
     undefined,
   );
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [activeSavedLabel, setActiveSavedLabel] = useState<
+    string | undefined
+  >();
 
   const visible = useMemo(() => {
     const base = selectVisibleItems(
@@ -65,6 +68,10 @@ export default function HomeScreen() {
     governmentId: "Government IDs",
   };
   function openSavedView(link: SidebarLink) {
+    setActiveSavedLabel(
+      link.label ??
+        (link.kind === "tag" ? link.value : categoryNames[link.value]),
+    );
     setQuery("");
     setFavoritesOnly(false);
     setTagFilter(link.kind === "tag" ? link.value : undefined);
@@ -99,7 +106,8 @@ export default function HomeScreen() {
           <View style={styles.vaultTitle}>
             <BrandLogo size={34} showWordmark={false} />
             <Text style={[styles.title, { color: KRYVEX_BRAND_COLOR }]}>
-              {tagFilter ??
+              {activeSavedLabel ??
+                tagFilter ??
                 (categoryFilter ? categoryNames[categoryFilter] : "Your vault")}
             </Text>
           </View>
@@ -174,6 +182,7 @@ export default function HomeScreen() {
               setTagFilter(undefined);
               setCategoryFilter(undefined);
               setFavoritesOnly(false);
+              setActiveSavedLabel(undefined);
             }}
           >
             <Text style={styles.savedViewHeading}>All items</Text>
@@ -187,7 +196,10 @@ export default function HomeScreen() {
                 onPress={() => openSavedView(link)}
               >
                 <Text>
-                  {link.kind === "tag" ? link.value : categoryNames[link.value]}
+                  {link.label ??
+                    (link.kind === "tag"
+                      ? link.value
+                      : categoryNames[link.value])}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -203,9 +215,10 @@ export default function HomeScreen() {
                     onPress={() => openSavedView(link)}
                   >
                     <Text>
-                      {link.kind === "tag"
-                        ? link.value
-                        : categoryNames[link.value]}
+                      {link.label ??
+                        (link.kind === "tag"
+                          ? link.value
+                          : categoryNames[link.value])}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -216,7 +229,10 @@ export default function HomeScreen() {
 
         <TouchableOpacity
           style={styles.favoritesToggle}
-          onPress={() => setFavoritesOnly((f) => !f)}
+          onPress={() => {
+            setFavoritesOnly((f) => !f);
+            setActiveSavedLabel(undefined);
+          }}
         >
           <Text style={styles.favoritesToggleText}>
             {favoritesOnly ? "★ Favorites only" : "☆ Favorites only"}
@@ -236,9 +252,12 @@ export default function HomeScreen() {
                   styles.tagChip,
                   tagFilter === tag && styles.tagChipSelected,
                 ]}
-                onPress={() =>
-                  setTagFilter((current) => (current === tag ? undefined : tag))
-                }
+                onPress={() => {
+                  setTagFilter((current) =>
+                    current === tag ? undefined : tag,
+                  );
+                  setActiveSavedLabel(undefined);
+                }}
               >
                 <Text
                   style={[

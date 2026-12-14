@@ -14,6 +14,11 @@ vi.mock("@/providers/VaultProvider", () => ({
   useVault: vi.fn(),
 }));
 
+vi.mock("@kryvex/firebase", () => ({
+  initializeKryvexFirebase: () => ({ firestore: {} }),
+  subscribeUserProfileDocument: () => () => undefined,
+}));
+
 vi.mock("@/hooks/useSidebarLayout", () => ({
   useSidebarLayout: () => ({
     layout: { version: 1, links: [], groups: [] },

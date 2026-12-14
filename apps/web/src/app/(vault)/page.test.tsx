@@ -208,12 +208,17 @@ describe("Home", () => {
     expect(screen.queryByText(/unable to sync/i)).not.toBeInTheDocument();
   });
 
-  it("Add link points at plain /item/new with no active category", () => {
+  it("Add menu includes new item and import", () => {
     mockVaultItems();
     render(<Home />);
-    expect(screen.getByText("Add").closest("a")).toHaveAttribute(
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("menuitem", { name: "New item" })).toHaveAttribute(
       "href",
       "/item/new",
+    );
+    expect(screen.getByRole("menuitem", { name: "Import" })).toHaveAttribute(
+      "href",
+      "/import",
     );
   });
 
@@ -223,7 +228,8 @@ describe("Home", () => {
     );
     mockVaultItems({ items: [emailItem()] });
     render(<Home />);
-    expect(screen.getByText("Add").closest("a")).toHaveAttribute(
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("menuitem", { name: "New item" })).toHaveAttribute(
       "href",
       "/item/new?type=email",
     );
@@ -240,7 +246,8 @@ describe("Home", () => {
     render(<Home />);
     expect(screen.getByText("GitHub")).toBeInTheDocument();
     expect(screen.queryByText("Personal email")).not.toBeInTheDocument();
-    expect(screen.getByText("Add").closest("a")).toHaveAttribute(
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("menuitem", { name: "New item" })).toHaveAttribute(
       "href",
       "/item/new?view=saved-tag",
     );

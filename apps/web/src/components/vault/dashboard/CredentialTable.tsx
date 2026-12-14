@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   Check,
   Copy,
@@ -12,6 +12,10 @@ import {
   User,
 } from "lucide-react";
 import { cn, getItemTypeIcon } from "@kryvex/ui";
+import {
+  FloatingMenu,
+  FLOATING_MENU_ITEM,
+} from "@/components/layout/FloatingMenu";
 import type { DecryptedVaultItem } from "@kryvex/vault";
 import {
   formatUpdated,
@@ -35,8 +39,7 @@ interface CredentialTableProps {
 const ACTION_BUTTON =
   "flex h-8 w-8 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-const MENU_ITEM =
-  "flex min-h-10 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm text-foreground transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none";
+const MENU_ITEM = FLOATING_MENU_ITEM;
 
 function ItemIcon({ type }: { type: DecryptedVaultItem["type"] }) {
   const Icon = getItemTypeIcon(type);
@@ -70,121 +73,98 @@ function CredentialActions({
   onRequestDelete?: ((id: string) => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function onPointerDown(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
 
   return (
-    <div
-      ref={rootRef}
-      className="relative"
-      onClick={(event) => event.stopPropagation()}
+    <FloatingMenu
+      open={open}
+      onOpenChange={setOpen}
+      label={`Actions for ${title}`}
+      trigger={
+        <button
+          type="button"
+          aria-label={`More actions for ${title}`}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+          className={ACTION_BUTTON}
+        >
+          {copiedKey === `u:${item.id}` || copiedKey === `p:${item.id}` ? (
+            <Check className="h-4 w-4 text-success" />
+          ) : (
+            <MoreHorizontal className="h-4 w-4" />
+          )}
+        </button>
+      }
     >
+      {!item.decryptFailed && onTogglePin && (
+        <button
+          type="button"
+          role="menuitem"
+          className={MENU_ITEM}
+          onClick={() => {
+            onTogglePin(item.id);
+            setOpen(false);
+          }}
+        >
+          <Pin className="h-4 w-4 text-text-secondary" />
+          {item.content.pinned ? "Unpin" : "Pin to top"}
+        </button>
+      )}
+      {username && (
+        <button
+          type="button"
+          role="menuitem"
+          className={MENU_ITEM}
+          onClick={() => {
+            void copy(`u:${item.id}`, username);
+            setOpen(false);
+          }}
+        >
+          <User className="h-4 w-4 text-text-secondary" />
+          Copy username
+        </button>
+      )}
+      {password && (
+        <button
+          type="button"
+          role="menuitem"
+          className={MENU_ITEM}
+          onClick={() => {
+            void copy(`p:${item.id}`, password);
+            setOpen(false);
+          }}
+        >
+          <KeyRound className="h-4 w-4 text-text-secondary" />
+          Copy password
+        </button>
+      )}
       <button
         type="button"
-        aria-label={`More actions for ${title}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        className={ACTION_BUTTON}
+        role="menuitem"
+        className={MENU_ITEM}
+        onClick={() => {
+          onToggleFavorite(item.id);
+          setOpen(false);
+        }}
       >
-        {copiedKey === `u:${item.id}` || copiedKey === `p:${item.id}` ? (
-          <Check className="h-4 w-4 text-success" />
-        ) : (
-          <MoreHorizontal className="h-4 w-4" />
-        )}
+        <Star className="h-4 w-4 text-text-secondary" />
+        {item.favorite ? "Unfavorite" : "Favorite"}
       </button>
-      {open && (
-        <div
-          role="menu"
-          aria-label={`Actions for ${title}`}
-          className="absolute right-0 top-full z-20 mt-1 w-48 rounded-lg border border-border bg-card p-1 shadow-lg"
+      {onRequestDelete && (
+        <button
+          type="button"
+          role="menuitem"
+          className={cn(MENU_ITEM, "text-destructive")}
+          onClick={() => {
+            onRequestDelete(item.id);
+            setOpen(false);
+          }}
         >
-          {!item.decryptFailed && onTogglePin && (
-            <button
-              type="button"
-              role="menuitem"
-              className={MENU_ITEM}
-              onClick={() => {
-                onTogglePin(item.id);
-                setOpen(false);
-              }}
-            >
-              <Pin className="h-4 w-4 text-text-secondary" />
-              {item.content.pinned ? "Unpin" : "Pin to top"}
-            </button>
-          )}
-          {username && (
-            <button
-              type="button"
-              role="menuitem"
-              className={MENU_ITEM}
-              onClick={() => {
-                void copy(`u:${item.id}`, username);
-                setOpen(false);
-              }}
-            >
-              <User className="h-4 w-4 text-text-secondary" />
-              Copy username
-            </button>
-          )}
-          {password && (
-            <button
-              type="button"
-              role="menuitem"
-              className={MENU_ITEM}
-              onClick={() => {
-                void copy(`p:${item.id}`, password);
-                setOpen(false);
-              }}
-            >
-              <KeyRound className="h-4 w-4 text-text-secondary" />
-              Copy password
-            </button>
-          )}
-          <button
-            type="button"
-            role="menuitem"
-            className={MENU_ITEM}
-            onClick={() => {
-              onToggleFavorite(item.id);
-              setOpen(false);
-            }}
-          >
-            <Star className="h-4 w-4 text-text-secondary" />
-            {item.favorite ? "Unfavorite" : "Favorite"}
-          </button>
-          {onRequestDelete && (
-            <button
-              type="button"
-              role="menuitem"
-              className={cn(MENU_ITEM, "text-destructive")}
-              onClick={() => {
-                onRequestDelete(item.id);
-                setOpen(false);
-              }}
-            >
-              <Trash2 className="h-4 w-4" />
-              Delete
-            </button>
-          )}
-        </div>
+          <Trash2 className="h-4 w-4" />
+          Delete
+        </button>
       )}
-    </div>
+    </FloatingMenu>
   );
 }
 

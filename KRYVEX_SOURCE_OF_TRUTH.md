@@ -35,8 +35,16 @@ from encrypted login/email content. The profile stores an opt-in boolean
 (absent means off); see `docs/DATA_MODEL.md` §2 and §4.
 Custom sidebar groups and category/tag links are encrypted under the vault key
 in the profile, synced by revision, available on web and native mobile, and
-included in encrypted backups. The web editor uses drag handles and the shared
-vault controls; see `docs/ARCHITECTURE.md` §5 and `docs/DATA_MODEL.md` §4.
+included in encrypted backups. Web editing is inline in the sidebar, with
+drag handles, automatic saves, Undo for removal, and separate display labels.
+Sidebar, vault-item, and account actions use one floating menu pattern;
+sidebar Add opens a floating form. Settings and Profile have desktop section
+rails and compact phone navigation.
+Profile name and contact phone are encrypted under the VEK; verified email
+changes use Firebase Auth. Master-password changes stage a new wrapped VEK
+and KDF salt before changing the derived Auth secret; the credential epoch
+invalidates biometrics after devices sync. See `docs/ARCHITECTURE.md` §5,
+`docs/DATA_MODEL.md` §4, and `docs/CRYPTOGRAPHIC_ARCHITECTURE.md` §4.
 
 See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the system diagram,
 client lock state machine, end-to-end data flow, and monorepo rationale.
@@ -219,6 +227,17 @@ VEK-encrypted profile envelope with a plaintext revision number. Missing data
 uses the built-in category layout. Transactional compare-and-swap writes make
 concurrent edits visible to the user. Editing navigation never rewrites item
 tags. The encrypted backup manifest contains the layout for portable restore.
+
+**December 2026 account and sidebar decision:** Sidebar links gained an
+optional encrypted display label, so renaming does not change a category or
+tag filter. Name and contact phone use a separate VEK-encrypted profile
+envelope with a revision. Email changes require Firebase verification. A
+master-password change stages new KDF parameters and a password-wrapped VEK
+alongside the existing ones until Firebase Auth accepts the new derived
+secret; prelogin exposes only both KDF parameter sets during this interval.
+Promotion increments a server-visible credential epoch, which locks online
+clients and invalidates biometric enrollments. The server never receives
+plaintext profile details, the master password, or the VEK.
 
 ## 13. Known limitations
 

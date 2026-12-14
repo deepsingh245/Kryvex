@@ -1,7 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { SidebarEditor } from "@/components/sidebar/SidebarEditor";
-
-export default function CustomizeSidebarPage() {
-  return <SidebarEditor />;
+export default function LegacySidebarPage() {
+  redirect("/");
+  return null;
 }

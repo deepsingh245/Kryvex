@@ -1,17 +1,15 @@
 "use client";
 
-import { Plus, Trash2, Upload } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   Alert,
   Button,
-  buttonVariants,
   cn,
   Dialog,
   EmptyState,
   SearchInput,
-  Select,
   Sheet,
   Skeleton,
 } from "@kryvex/ui";
@@ -21,11 +19,14 @@ import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { useIsDesktopUp } from "@/hooks/useMediaQuery";
 import { CredentialTable } from "./CredentialTable";
 import { PasswordReminderNotice } from "@/components/vault/PasswordReminderNotice";
+import {
+  AddMenu,
+  SortMenu,
+  type SortKey,
+} from "@/components/vault/VaultActionMenus";
 import { ItemDetailPane } from "./ItemDetailPane";
 import { toDate } from "./itemMeta";
 import { TypeSummary } from "./TypeSummary";
-
-type SortKey = "recent" | "name";
 
 interface VaultDashboardProps {
   heading: string;
@@ -144,29 +145,8 @@ export function VaultDashboard({
             onChange={(e) => onQueryChange(e.target.value)}
             className="w-56 lg:w-72"
           />
-          <Select
-            aria-label="Sort items"
-            value={sort}
-            onChange={(v) => setSort(v as SortKey)}
-            className="w-40"
-          >
-            <option value="recent">Recently updated</option>
-            <option value="name">Name (A–Z)</option>
-          </Select>
-          <Link
-            href={addHref}
-            className={buttonVariants({ variant: "primary" })}
-          >
-            <Plus className="h-4 w-4" strokeWidth={2} />
-            Add item
-          </Link>
-          <Link
-            href="/import"
-            className={buttonVariants({ variant: "secondary" })}
-          >
-            <Upload className="h-4 w-4" strokeWidth={2} />
-            Import
-          </Link>
+          <SortMenu value={sort} onChange={setSort} />
+          <AddMenu addHref={addHref} />
           <ThemeToggle />
         </div>
       </div>

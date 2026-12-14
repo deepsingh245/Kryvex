@@ -7,6 +7,7 @@
 
 import {
   doc,
+  deleteField,
   getDoc,
   onSnapshot,
   runTransaction,
@@ -15,7 +16,7 @@ import {
   type Firestore,
   type Unsubscribe,
 } from "firebase/firestore";
-import type { EncryptedEnvelope } from "@kryvex/types";
+import type { EncryptedEnvelope, KdfParams } from "@kryvex/types";
 
 export async function createUserProfileDocument(
   firestore: Firestore,
@@ -57,6 +58,85 @@ export class SidebarLayoutConflictError extends Error {
     super("Sidebar layout changed on another device.");
     this.name = "SidebarLayoutConflictError";
   }
+}
+
+export async function saveEncryptedPersonalDetails(
+  firestore: Firestore,
+  uid: string,
+  expectedRevision: number,
+  encryptedDetails: EncryptedEnvelope,
+): Promise<void> {
+  const ref = doc(firestore, "users", uid);
+  await runTransaction(firestore, async (transaction) => {
+    const snap = await transaction.get(ref);
+    if (!snap.exists()) throw new Error("Profile not found.");
+    const current =
+      typeof snap.data().personalDetailsRevision === "number"
+        ? snap.data().personalDetailsRevision
+        : 0;
+    if (current !== expectedRevision)
+      throw new Error(
+        "Personal details changed on another device. Reload and try again.",
+      );
+    transaction.update(ref, {
+      personalDetails: encryptedDetails,
+      personalDetailsRevision: current + 1,
+    });
+  });
+}
+
+export async function stageCredentialChange(
+  firestore: Firestore,
+  uid: string,
+  expectedSalt: string,
+  pending: {
+    kdfSalt: string;
+    kdfParams: KdfParams;
+    protectedVaultKey: EncryptedEnvelope;
+  },
+): Promise<void> {
+  const ref = doc(firestore, "users", uid);
+  await runTransaction(firestore, async (transaction) => {
+    const snap = await transaction.get(ref);
+    if (
+      !snap.exists() ||
+      snap.data().kdfSalt !== expectedSalt ||
+      snap.data().pendingCredentialChange
+    )
+      throw new Error("Account credentials changed. Reload and try again.");
+    transaction.update(ref, { pendingCredentialChange: pending });
+  });
+}
+
+export async function finishCredentialChange(
+  firestore: Firestore,
+  uid: string,
+  pendingSalt: string,
+  promote: boolean,
+): Promise<void> {
+  const ref = doc(firestore, "users", uid);
+  await runTransaction(firestore, async (transaction) => {
+    const snap = await transaction.get(ref);
+    if (!snap.exists()) throw new Error("Profile not found.");
+    const data = snap.data();
+    const pending = data.pendingCredentialChange;
+    if (!pending || pending.kdfSalt !== pendingSalt) return;
+    transaction.update(
+      ref,
+      promote
+        ? {
+            kdfSalt: pending.kdfSalt,
+            kdfParams: pending.kdfParams,
+            protectedVaultKey: pending.protectedVaultKey,
+            pendingCredentialChange: deleteField(),
+            credentialEpoch:
+              (typeof data.credentialEpoch === "number"
+                ? data.credentialEpoch
+                : 0) + 1,
+          }
+        : { pendingCredentialChange: deleteField() },
+    );
+  });
 }
 
 /** Compare-and-swap the ciphertext only; Firestore never receives tag/group names. */

@@ -172,6 +172,24 @@ Firebase session persisted but the in-memory key was lost) read
 instead of calling `getKdfParams` again — there's no reason to hit the
 unauthenticated endpoint once already signed in.
 
+### 4.2 Master-password change
+
+An unlocked client re-verifies the current master password against the
+password-wrapped VEK and reauthenticates to Firebase with the derived Auth
+secret. It derives a new secret and wrapping key from the new password and a
+fresh salt, then stores a temporary `pendingCredentialChange` containing only
+the new salt, KDF parameters, and wrapped VEK. After Firebase accepts the new
+Auth secret, the client promotes the pending fields and increments
+`credentialEpoch`. The VEK and recovery-key envelope do not change.
+
+Until promotion, prelogin returns both old and pending KDF parameters. A
+successful sign-in with the new secret promotes the pending fields; a
+successful sign-in with the old secret discards the pending fields. This
+recovers from an interrupted or ambiguous Auth update without server access
+to plaintext keys. A profile listener locks other online sessions when the
+epoch changes, and each device checks the epoch before biometric unlock.
+Offline devices can only observe the change when they reconnect.
+
 ## 5. What the server can and cannot see
 
 | Data                                                | Server sees                                        |

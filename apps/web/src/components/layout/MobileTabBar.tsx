@@ -146,7 +146,9 @@ export function MobileTabBar() {
         <nav
           aria-label="More"
           className="flex flex-col gap-6"
-          onClick={() => setMoreOpen(false)}
+          onClick={(event) => {
+            if ((event.target as HTMLElement).closest("a")) setMoreOpen(false);
+          }}
         >
           <SidebarNav />
         </nav>

@@ -19,6 +19,7 @@ export const sidebarLinkSchema = z
     id: z.string().min(1).max(100),
     kind: z.enum(["category", "tag"]),
     value: z.string().trim().min(1).max(100),
+    label: z.string().trim().min(1).max(100).optional(),
   })
   .refine(
     (link) =>

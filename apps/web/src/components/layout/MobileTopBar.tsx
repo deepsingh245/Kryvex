@@ -49,7 +49,9 @@ export function MobileTopBar() {
         <nav
           aria-label="Vault"
           className="flex flex-1 flex-col gap-6"
-          onClick={() => setOpen(false)}
+          onClick={(event) => {
+            if ((event.target as HTMLElement).closest("a")) setOpen(false);
+          }}
         >
           <SidebarNav />
         </nav>

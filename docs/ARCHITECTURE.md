@@ -170,14 +170,31 @@ Optional 180-day reminders for saved login and email passwords are calculated
 from encrypted item content on unlocked web and mobile clients. The opt-in
 setting is stored in the profile; no server job or background notification
 processes vault contents.
-Web users drag category and tag navigation links into named sidebar groups and
-drag groups into order. The editor uses a visible picker of existing tags and
-the shared vault controls. A tag link filters decrypted items across all categories; changing a
-link never changes item tags. The layout is encrypted under the vault key,
+Web users edit category and tag navigation links directly in the sidebar,
+drag links into named groups, and drag groups into order. Completed edits save
+with revision checks; removal offers Undo. Existing tags are suggested when
+adding a shortcut. Groups collapse locally. A shortcut's optional label is
+separate from its category or tag filter; renaming it never changes item tags.
+Sidebar, account, and vault-item actions share a floating menu; the Add form
+floats above the sidebar. Settings and Profile use a section rail on desktop
+and compact section navigation on phones.
+The layout is encrypted under the vault key,
 synced through a revisioned profile field, shown as saved views on native
 mobile, and included in encrypted backups. Web tag links use an opaque link
 ID in the URL, never the tag name. Concurrent edits require an
 explicit choice instead of silently replacing another device's layout.
+The sidebar footer keeps Generator and Lock Vault visible and places Profile,
+Settings, and Log out in the account menu. Add opens New item and Import;
+Sort is an icon menu on desktop and web phones.
+
+Web Profile stores name and optional contact phone in one VEK-encrypted,
+revisioned profile envelope. Firebase Auth remains the authority for email;
+the new address must be verified before it is adopted. Master-password change
+stages a new wrapped vault key and KDF parameters before changing the derived
+Firebase Auth secret. The prelogin response advertises both KDF candidates
+while a change is pending, so either completed or interrupted sign-in can
+finish safely. A credential epoch locks other online clients and invalidates
+device biometric enrollments after the change.
 
 Full screen-level detail (copy, layout ASCII) lives in the build spec §22–§27;
 this doc references it rather than duplicating it, per build spec §73's

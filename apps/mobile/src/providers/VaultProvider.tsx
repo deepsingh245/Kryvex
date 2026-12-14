@@ -34,6 +34,7 @@ import {
   confirmVaultRecovery,
   createUserProfileDocument,
   fetchUserProfileDocument,
+  finishCredentialChange,
   initializeKryvexFirebaseNative,
   observeAuthState,
   resolveKdfParamsForEmail,
@@ -42,6 +43,7 @@ import {
   signInWithAuthSecret,
   signOutKryvex,
   signUpWithAuthSecret,
+  subscribeUserProfileDocument,
   updateUserProfileDocument,
   verifyRecoveryCode,
   type KryvexFirebaseServices,
@@ -86,6 +88,12 @@ interface KdfParamsRecord {
   kdfParams: KdfParams;
   protectedVaultKey?: EncryptedEnvelope;
   settings?: unknown;
+  credentialEpoch?: number;
+  pendingCredentialChange?: {
+    kdfSalt: string;
+    kdfParams: KdfParams;
+    protectedVaultKey: EncryptedEnvelope;
+  };
 }
 
 // Same "never trust the settings sub-object structurally" precedent as
@@ -183,6 +191,7 @@ const VaultContext = createContext<VaultContextValue | null>(null);
 
 export function VaultProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(lockStateReducer, initialLockState);
+  const credentialEpoch = useRef<number | null>(null);
   // Local React state, not part of the shared LockState — same as web.
   const [settings, setSettings] = useState<UserProfileSettings | undefined>(
     undefined,
@@ -197,6 +206,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     const services = getServices();
     return observeAuthState(services.auth, (user) => {
       if (!user) {
+        credentialEpoch.current = null;
         dispatch({ type: "FIREBASE_SIGNED_OUT" });
         return;
       }
@@ -231,6 +241,27 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     void clearCopiedSecret();
     purgeDecryptedFiles();
   }
+
+  const unlockedUid = state.status === "UNLOCKED" ? state.user.uid : null;
+  useEffect(() => {
+    if (!unlockedUid || credentialEpoch.current === null) return;
+    return subscribeUserProfileDocument(
+      getServices().firestore,
+      unlockedUid,
+      (profile) => {
+        const current =
+          typeof profile.credentialEpoch === "number"
+            ? profile.credentialEpoch
+            : 0;
+        if (
+          credentialEpoch.current !== null &&
+          credentialEpoch.current !== current
+        )
+          lock("manual");
+      },
+      () => undefined,
+    );
+  }, [unlockedUid]);
 
   // Backstop for decrypted temp files left behind if the app was killed
   // before its cleanup timer ran.
@@ -272,7 +303,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         wrapWithNewRecoveryKey(vaultEncryptionKey);
       pendingUnlock.current = {
         stretchedMasterKey,
-        resolveVaultKey: async () => vaultEncryptionKey,
+        resolveVaultKey: async () => {
+          credentialEpoch.current = 0;
+          return vaultEncryptionKey;
+        },
       };
 
       const user = await signUpWithAuthSecret(services.auth, email, authSecret);
@@ -297,29 +331,57 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       if (!params) {
         throw new Error("Invalid email or password.");
       }
-      const { masterKey } = await deriveKdfMaterial(
-        masterPassword,
-        hexToBytes(params.kdfSalt),
-        params.kdfParams,
-      );
-      const { authSecret, stretchedMasterKey } =
-        deriveAuthAndStretchedKey(masterKey);
-      wipeBytes(masterKey);
-      pendingUnlock.current = {
-        stretchedMasterKey,
-        resolveVaultKey: async (uid) => {
-          const profile = (await fetchUserProfileDocument(
-            services.firestore,
-            uid,
-          )) as KdfParamsRecord | undefined;
-          if (!profile?.protectedVaultKey) {
-            throw new Error("Unable to decrypt vault item.");
-          }
-          setSettings(parseSettings(profile.settings));
-          return decryptBytes(stretchedMasterKey, profile.protectedVaultKey);
-        },
-      };
-      await signInWithAuthSecret(services.auth, email, authSecret);
+      const candidates = params.pendingCredentialChange
+        ? [params.pendingCredentialChange, params]
+        : [params];
+      for (const candidate of candidates) {
+        const { masterKey } = await deriveKdfMaterial(
+          masterPassword,
+          hexToBytes(candidate.kdfSalt),
+          candidate.kdfParams,
+        );
+        const { authSecret, stretchedMasterKey } =
+          deriveAuthAndStretchedKey(masterKey);
+        wipeBytes(masterKey);
+        pendingUnlock.current = {
+          stretchedMasterKey,
+          resolveVaultKey: async (uid) => {
+            const profile = (await fetchUserProfileDocument(
+              services.firestore,
+              uid,
+            )) as KdfParamsRecord | undefined;
+            if (!profile?.protectedVaultKey)
+              throw new Error("Unable to decrypt vault item.");
+            const usingPending =
+              profile.pendingCredentialChange?.kdfSalt === candidate.kdfSalt;
+            const vaultKey = decryptBytes(
+              stretchedMasterKey,
+              usingPending
+                ? profile.pendingCredentialChange!.protectedVaultKey
+                : profile.protectedVaultKey,
+            );
+            if (profile.pendingCredentialChange)
+              await finishCredentialChange(
+                services.firestore,
+                uid,
+                profile.pendingCredentialChange.kdfSalt,
+                usingPending,
+              );
+            credentialEpoch.current =
+              (profile.credentialEpoch ?? 0) + (usingPending ? 1 : 0);
+            setSettings(parseSettings(profile.settings));
+            return vaultKey;
+          },
+        };
+        try {
+          await signInWithAuthSecret(services.auth, email, authSecret);
+          return;
+        } catch {
+          pendingUnlock.current = null;
+          wipeBytes(stretchedMasterKey);
+        }
+      }
+      throw new Error("Invalid email or password.");
     },
 
     async unlock(masterPassword) {
@@ -333,19 +395,47 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           user.uid,
         )) as KdfParamsRecord | undefined;
         if (!profile?.protectedVaultKey) throw new Error("Profile not found.");
-        const { masterKey } = await deriveKdfMaterial(
-          masterPassword,
-          hexToBytes(profile.kdfSalt),
-          profile.kdfParams,
-        );
-        const { stretchedMasterKey } = deriveAuthAndStretchedKey(masterKey);
-        wipeBytes(masterKey);
+        let stretchedMasterKey: Uint8Array | undefined;
+        let vaultEncryptionKey: Uint8Array | undefined;
+        let usedPending = false;
+        for (const candidate of [
+          profile,
+          ...(profile.pendingCredentialChange
+            ? [profile.pendingCredentialChange]
+            : []),
+        ]) {
+          const { masterKey } = await deriveKdfMaterial(
+            masterPassword,
+            hexToBytes(candidate.kdfSalt),
+            candidate.kdfParams,
+          );
+          const derived = deriveAuthAndStretchedKey(masterKey);
+          wipeBytes(masterKey);
+          try {
+            vaultEncryptionKey = decryptBytes(
+              derived.stretchedMasterKey,
+              candidate.protectedVaultKey!,
+            );
+            stretchedMasterKey = derived.stretchedMasterKey;
+            usedPending = candidate !== profile;
+            break;
+          } catch {
+            wipeBytes(derived.stretchedMasterKey);
+          }
+        }
+        if (!vaultEncryptionKey || !stretchedMasterKey)
+          throw new Error("Incorrect master password.");
+        if (usedPending && profile.pendingCredentialChange)
+          await finishCredentialChange(
+            services.firestore,
+            user.uid,
+            profile.pendingCredentialChange.kdfSalt,
+            true,
+          );
+        credentialEpoch.current =
+          (profile.credentialEpoch ?? 0) + (usedPending ? 1 : 0);
         // Local AEAD unwrap is the authoritative "wrong password" signal —
         // no need to re-authenticate against Firebase on every unlock.
-        const vaultEncryptionKey = decryptBytes(
-          stretchedMasterKey,
-          profile.protectedVaultKey,
-        );
         setSettings(parseSettings(profile.settings));
         dispatch({
           type: "UNLOCK_SUCCEEDED",
@@ -365,13 +455,18 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       try {
         // SecureStore performs the Android Biometric Prompt and releases this
         // device-local VEK only after Keystore user authentication succeeds.
-        const vaultEncryptionKey = await unlockWithBiometricKey(user.uid);
         // Settings only — the key above never touches the server. Best-effort
         // so offline biometric unlock keeps working on DEFAULT_SETTINGS.
         const profile = (await fetchUserProfileDocument(
           getServices().firestore,
           user.uid,
-        ).catch(() => undefined)) as KdfParamsRecord | undefined;
+        )) as KdfParamsRecord | undefined;
+        if (!profile) throw new Error("Profile is unavailable.");
+        const vaultEncryptionKey = await unlockWithBiometricKey(
+          user.uid,
+          profile.credentialEpoch ?? 0,
+        );
+        credentialEpoch.current = profile.credentialEpoch ?? 0;
         setSettings(parseSettings(profile?.settings));
         dispatch({
           type: "UNLOCK_SUCCEEDED",
@@ -398,7 +493,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       if (!profile) throw new Error("Profile not found.");
       await verifyMasterPassword(profile, masterPassword);
 
-      await enrollBiometric(user.uid, vaultEncryptionKey);
+      await enrollBiometric(
+        user.uid,
+        vaultEncryptionKey,
+        profile.credentialEpoch ?? 0,
+      );
       await value.updateSettings({ biometricUnlockEnabled: true });
     },
 
