@@ -61,6 +61,20 @@ export async function reauthenticateWithAuthSecret(
   );
 }
 
+/**
+ * True when Firebase rejected the credential itself (as opposed to a network
+ * or rate-limit failure). Used to tell "this Auth secret is definitely not
+ * the account's current one" apart from "couldn't check".
+ */
+export function isWrongAuthSecretError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return (
+    code === "auth/wrong-password" ||
+    code === "auth/invalid-credential" ||
+    code === "auth/invalid-login-credentials"
+  );
+}
+
 export async function updateAuthSecret(
   auth: Auth,
   newAuthSecret: string,

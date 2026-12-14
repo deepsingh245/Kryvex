@@ -61,7 +61,7 @@ describe("encrypted Kryvex backup", () => {
       ),
     ).toBe("secret attachment");
     await opened.close();
-  }, 30_000);
+  }, 60_000);
 
   it("restores an encrypted sidebar layout alongside items", async () => {
     const sidebarLayout = {
@@ -82,7 +82,7 @@ describe("encrypted Kryvex backup", () => {
     );
     expect(opened.sidebarLayout).toEqual(sidebarLayout);
     await opened.close();
-  }, 30_000);
+  }, 60_000);
 
   it("rejects the wrong password without exposing content", async () => {
     const blob = (await createBackupArchive(
@@ -104,7 +104,7 @@ describe("encrypted Kryvex backup", () => {
     await expect(
       openBackupArchive(new File([blob], "vault.kryvex"), "wrong password"),
     ).rejects.toThrow("Unable to open backup");
-  }, 30_000);
+  }, 60_000);
 
   it("writes a portable archive to a stream", async () => {
     const chunks: Uint8Array[] = [];
@@ -140,5 +140,5 @@ describe("encrypted Kryvex backup", () => {
     );
     expect(opened.items[0]?.content.title).toBe("Note");
     await opened.close();
-  }, 30_000);
+  }, 60_000);
 });

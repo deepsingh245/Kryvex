@@ -186,7 +186,10 @@ Until promotion, prelogin returns both old and pending KDF parameters. A
 successful sign-in with the new secret promotes the pending fields; a
 successful sign-in with the old secret discards the pending fields. This
 recovers from an interrupted or ambiguous Auth update without server access
-to plaintext keys. A profile listener locks other online sessions when the
+to plaintext keys. A signed-in device also reauthenticates the matching
+credential before resolving a pending change during password unlock; it
+never promotes a pending wrap based on local decryption alone. A profile
+listener locks other online sessions when the
 epoch changes, and each device checks the epoch before biometric unlock.
 Offline devices can only observe the change when they reconnect.
 

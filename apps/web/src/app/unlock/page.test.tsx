@@ -99,6 +99,27 @@ describe("UnlockPage", () => {
     );
   });
 
+  it("asks for the new password when a pending change was completed", async () => {
+    const unlock = vi
+      .fn()
+      .mockRejectedValue(
+        new Error(
+          "Your master password has changed. Unlock with your new master password.",
+        ),
+      );
+    mockedUseVault.mockReturnValue(baseVault({ unlock }));
+    render(<UnlockPage />);
+
+    fireEvent.change(screen.getByLabelText("Master password"), {
+      target: { value: "previous-password" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Unlock with your new master password.",
+    );
+  });
+
   it("redirects to /sign-in when SIGNED_OUT", () => {
     mockedUseVault.mockReturnValue(
       baseVault({ state: { status: "SIGNED_OUT" } }),

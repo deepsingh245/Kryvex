@@ -25,6 +25,7 @@ export { initializeKryvexFirebaseNative } from "./appNative";
 
 export {
   confirmVaultRecovery,
+  isWrongAuthSecretError,
   observeAuthState,
   reauthenticateWithAuthSecret,
   reloadAuthenticatedUser,

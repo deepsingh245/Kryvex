@@ -314,7 +314,8 @@ function addIcon(input: HTMLInputElement): void {
   const image = document.createElement("img");
   image.alt = "";
   image.src = chrome.runtime.getURL("brand/kryvex-mark.png");
-  image.style.cssText = "width:18px;height:18px;object-fit:contain;filter:brightness(2.5) saturate(1.1);";
+  image.style.cssText =
+    "width:18px;height:18px;object-fit:contain;filter:brightness(2.5) saturate(1.1);";
   button.append(image);
   button.addEventListener("click", (event) => {
     if (!event.isTrusted) return;

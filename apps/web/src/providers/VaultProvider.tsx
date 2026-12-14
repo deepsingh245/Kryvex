@@ -27,6 +27,7 @@ import {
   fetchUserProfileDocument,
   finishCredentialChange,
   initializeKryvexFirebase,
+  isWrongAuthSecretError,
   observeAuthState,
   reauthenticateWithAuthSecret,
   reloadAuthenticatedUser,
@@ -70,6 +71,11 @@ import {
 } from "@/lib/kdfClient";
 import { createIndexedDbItemStore } from "@/lib/localItemStore";
 import { perfFinishRun, perfStartRun, perfStep } from "@/lib/perf";
+import {
+  UNLOCK_CHANGE_NOT_FINISHED,
+  UNLOCK_CHANGE_UNCONFIRMED,
+  UNLOCK_CHANGE_USE_NEW,
+} from "@/lib/unlockMessages";
 
 const DEFAULT_SETTINGS: UserProfileSettings = {
   autoLockMinutes: 5,
@@ -529,18 +535,26 @@ export function VaultProvider({ children }: { children: ReactNode }) {
               KdfParamsRecord | undefined
             >,
         );
-      const deriveStretched = async (profile: KdfParamsRecord) => {
+      const deriveKeys = async (
+        params: Pick<KdfParamsRecord, "kdfSalt" | "kdfParams">,
+      ) => {
         const { masterKey } = await perfStep("argon2id", () =>
           deriveKdfMaterial(
             masterPassword,
-            hexToBytes(profile.kdfSalt),
-            profile.kdfParams,
+            hexToBytes(params.kdfSalt),
+            params.kdfParams,
             onProgress,
           ),
         );
-        const { stretchedMasterKey } = deriveAuthAndStretchedKey(masterKey);
+        const keys = deriveAuthAndStretchedKey(masterKey);
         wipeBytes(masterKey);
-        return stretchedMasterKey;
+        return keys;
+      };
+      let primaryAuthSecret = "";
+      const deriveStretched = async (params: KdfParamsRecord) => {
+        const keys = await deriveKeys(params);
+        primaryAuthSecret = keys.authSecret;
+        return keys.stretchedMasterKey;
       };
 
       dispatch({ type: "UNLOCK_REQUESTED" });
@@ -569,19 +583,50 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           );
         } catch (err) {
           if (profile.pendingCredentialChange) {
+            const pending = profile.pendingCredentialChange;
             wipeBytes(stretchedMasterKey);
-            stretchedMasterKey = await deriveStretched(
-              profile.pendingCredentialChange,
-            );
+            const pendingKeys = await deriveKeys(pending);
+            stretchedMasterKey = pendingKeys.stretchedMasterKey;
             try {
               vaultEncryptionKey = decryptBytes(
                 stretchedMasterKey,
-                profile.pendingCredentialChange.protectedVaultKey,
+                pending.protectedVaultKey,
               );
+              // Matching the pending wrap only proves the user knows the new
+              // password, not that Firebase Auth ever accepted it (the change
+              // may have failed after staging). Promote only once Auth
+              // confirms; promoting otherwise leaves Firestore on the new
+              // salt while Auth keeps the old secret, so neither password
+              // can sign in again.
+              try {
+                await reauthenticateWithAuthSecret(
+                  services.auth,
+                  pendingKeys.authSecret,
+                );
+              } catch (authError) {
+                wipeBytes(vaultEncryptionKey);
+                if (isWrongAuthSecretError(authError)) {
+                  // Auth still holds the old secret: the change never
+                  // happened. Drop it so the old password keeps working.
+                  await finishCredentialChange(
+                    services.firestore,
+                    user.uid,
+                    pending.kdfSalt,
+                    false,
+                  );
+                  lockedProfile.current = null;
+                  throw new Error(UNLOCK_CHANGE_NOT_FINISHED, {
+                    cause: authError,
+                  });
+                }
+                throw new Error(UNLOCK_CHANGE_UNCONFIRMED, {
+                  cause: authError,
+                });
+              }
               await finishCredentialChange(
                 services.firestore,
                 user.uid,
-                profile.pendingCredentialChange.kdfSalt,
+                pending.kdfSalt,
                 true,
               );
               profile = {
@@ -621,6 +666,27 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           vaultEncryptionKey = decryptBytes(
             stretchedMasterKey,
             latest.protectedVaultKey,
+          );
+        }
+        if (profile.pendingCredentialChange) {
+          try {
+            await reauthenticateWithAuthSecret(
+              services.auth,
+              primaryAuthSecret,
+            );
+          } catch (authError) {
+            wipeBytes(vaultEncryptionKey);
+            wipeBytes(stretchedMasterKey);
+            if (isWrongAuthSecretError(authError)) {
+              throw new Error(UNLOCK_CHANGE_USE_NEW, { cause: authError });
+            }
+            throw new Error(UNLOCK_CHANGE_UNCONFIRMED, { cause: authError });
+          }
+          await finishCredentialChange(
+            services.firestore,
+            user.uid,
+            profile.pendingCredentialChange.kdfSalt,
+            false,
           );
         }
         setSettings(parseSettings(profile.settings));

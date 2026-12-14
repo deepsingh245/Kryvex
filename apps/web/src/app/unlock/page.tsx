@@ -14,6 +14,7 @@ import { PasswordInput } from "@/components/auth/PasswordInput";
 import { hasBiometricEnrollment } from "@/lib/biometric";
 import { prewarmKdfWorker } from "@/lib/kdfClient";
 import { nextFromLocation, withNextParam } from "@/lib/nextPath";
+import { unlockErrorMessage } from "@/lib/unlockMessages";
 import { useVault } from "@/providers/VaultProvider";
 
 /**
@@ -79,9 +80,9 @@ export default function UnlockPage() {
     try {
       await unlock(masterPassword, setProgress);
       router.replace(nextFromLocation());
-    } catch {
+    } catch (err) {
       secureLogger.error("Unlock failed");
-      setError("Incorrect master password.");
+      setError(unlockErrorMessage(err));
     } finally {
       setSubmitting(false);
     }

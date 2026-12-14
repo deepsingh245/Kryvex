@@ -36,7 +36,9 @@ import {
   fetchUserProfileDocument,
   finishCredentialChange,
   initializeKryvexFirebaseNative,
+  isWrongAuthSecretError,
   observeAuthState,
+  reauthenticateWithAuthSecret,
   resolveKdfParamsForEmail,
   resolveRecoveryEnvelopeForEmail,
   sendVaultRecoveryEmail,
@@ -398,6 +400,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         let stretchedMasterKey: Uint8Array | undefined;
         let vaultEncryptionKey: Uint8Array | undefined;
         let usedPending = false;
+        let pendingAuthSecret: string | undefined;
+        let primaryAuthSecret: string | undefined;
         for (const candidate of [
           profile,
           ...(profile.pendingCredentialChange
@@ -418,6 +422,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
             );
             stretchedMasterKey = derived.stretchedMasterKey;
             usedPending = candidate !== profile;
+            if (usedPending) pendingAuthSecret = derived.authSecret;
+            else primaryAuthSecret = derived.authSecret;
             break;
           } catch {
             wipeBytes(derived.stretchedMasterKey);
@@ -425,13 +431,70 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         }
         if (!vaultEncryptionKey || !stretchedMasterKey)
           throw new Error("Incorrect master password.");
-        if (usedPending && profile.pendingCredentialChange)
+        if (usedPending && profile.pendingCredentialChange) {
+          const pendingSalt = profile.pendingCredentialChange.kdfSalt;
+          // Matching the pending wrap proves only that the user knows the new
+          // password, not that Firebase Auth accepted it. Promote only once
+          // Auth confirms, or Firestore and Auth end up on different secrets
+          // and neither password can sign in again (see web VaultProvider).
+          try {
+            await reauthenticateWithAuthSecret(
+              services.auth,
+              pendingAuthSecret ?? "",
+            );
+          } catch (authError) {
+            wipeBytes(vaultEncryptionKey);
+            wipeBytes(stretchedMasterKey);
+            if (isWrongAuthSecretError(authError)) {
+              await finishCredentialChange(
+                services.firestore,
+                user.uid,
+                pendingSalt,
+                false,
+              );
+              throw new Error(
+                "Your master password change didn't finish. Unlock with your previous master password.",
+                { cause: authError },
+              );
+            }
+            throw new Error(
+              "Couldn't confirm your new master password. Check your connection and try again.",
+              { cause: authError },
+            );
+          }
+          await finishCredentialChange(
+            services.firestore,
+            user.uid,
+            pendingSalt,
+            true,
+          );
+        } else if (profile.pendingCredentialChange) {
+          try {
+            await reauthenticateWithAuthSecret(
+              services.auth,
+              primaryAuthSecret ?? "",
+            );
+          } catch (authError) {
+            wipeBytes(vaultEncryptionKey);
+            wipeBytes(stretchedMasterKey);
+            if (isWrongAuthSecretError(authError)) {
+              throw new Error(
+                "Your master password has changed. Unlock with your new master password.",
+                { cause: authError },
+              );
+            }
+            throw new Error(
+              "Couldn't confirm your master password. Check your connection and try again.",
+              { cause: authError },
+            );
+          }
           await finishCredentialChange(
             services.firestore,
             user.uid,
             profile.pendingCredentialChange.kdfSalt,
-            true,
+            false,
           );
+        }
         credentialEpoch.current =
           (profile.credentialEpoch ?? 0) + (usedPending ? 1 : 0);
         // Local AEAD unwrap is the authoritative "wrong password" signal —
