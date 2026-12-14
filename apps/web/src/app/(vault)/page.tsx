@@ -98,8 +98,15 @@ const CATEGORY_HEADINGS: Record<string, string> = {
  */
 export default function Home() {
   const { settings } = useVault();
-  const { items, loading, loadError, toggleFavorite, togglePin, conflicts } =
-    useVaultItems();
+  const {
+    items,
+    loading,
+    loadError,
+    toggleFavorite,
+    togglePin,
+    softDeleteItem,
+    conflicts,
+  } = useVaultItems();
   const searchParams = useSearchParams();
   const favoritesOnly = searchParams.get("favorites") === "true";
   const typeFilter = searchParams.get("type");
@@ -174,6 +181,7 @@ export default function Home() {
         addHref={typeFilter ? `/item/new?type=${typeFilter}` : "/item/new"}
         onToggleFavorite={(id) => void toggleFavorite(id)}
         onTogglePin={(id) => void togglePin(id)}
+        onDelete={softDeleteItem}
         clipboardClearSeconds={settings?.clipboardClearSeconds}
       />
     );

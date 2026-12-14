@@ -1,6 +1,16 @@
 "use client";
 
-import { Check, Copy, KeyRound, Pin, Star, User } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Check,
+  Copy,
+  KeyRound,
+  MoreHorizontal,
+  Pin,
+  Star,
+  Trash2,
+  User,
+} from "lucide-react";
 import { cn, getItemTypeIcon } from "@kryvex/ui";
 import type { DecryptedVaultItem } from "@kryvex/vault";
 import {
@@ -18,14 +28,15 @@ interface CredentialTableProps {
   onSelect: (id: string) => void;
   onToggleFavorite: (id: string) => void;
   onTogglePin?: ((id: string) => void) | undefined;
+  onRequestDelete?: ((id: string) => void) | undefined;
   clipboardClearSeconds?: number | undefined;
 }
 
 const ACTION_BUTTON =
   "flex h-8 w-8 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-const HOVER_REVEAL =
-  "md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100";
+const MENU_ITEM =
+  "flex min-h-10 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm text-foreground transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none";
 
 function ItemIcon({ type }: { type: DecryptedVaultItem["type"] }) {
   const Icon = getItemTypeIcon(type);
@@ -34,6 +45,146 @@ function ItemIcon({ type }: { type: DecryptedVaultItem["type"] }) {
       {/* eslint-disable-next-line react-hooks/static-components */}
       <Icon className="h-4 w-4" strokeWidth={1.75} />
     </span>
+  );
+}
+
+function CredentialActions({
+  item,
+  title,
+  username,
+  password,
+  copiedKey,
+  copy,
+  onTogglePin,
+  onToggleFavorite,
+  onRequestDelete,
+}: {
+  item: DecryptedVaultItem;
+  title: string;
+  username: string | null;
+  password: string | null;
+  copiedKey: string | null;
+  copy: (key: string, value: string) => Promise<void>;
+  onTogglePin?: ((id: string) => void) | undefined;
+  onToggleFavorite: (id: string) => void;
+  onRequestDelete?: ((id: string) => void) | undefined;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div
+      ref={rootRef}
+      className="relative"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <button
+        type="button"
+        aria-label={`More actions for ${title}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className={ACTION_BUTTON}
+      >
+        {copiedKey === `u:${item.id}` || copiedKey === `p:${item.id}` ? (
+          <Check className="h-4 w-4 text-success" />
+        ) : (
+          <MoreHorizontal className="h-4 w-4" />
+        )}
+      </button>
+      {open && (
+        <div
+          role="menu"
+          aria-label={`Actions for ${title}`}
+          className="absolute right-0 top-full z-20 mt-1 w-48 rounded-lg border border-border bg-card p-1 shadow-lg"
+        >
+          {!item.decryptFailed && onTogglePin && (
+            <button
+              type="button"
+              role="menuitem"
+              className={MENU_ITEM}
+              onClick={() => {
+                onTogglePin(item.id);
+                setOpen(false);
+              }}
+            >
+              <Pin className="h-4 w-4 text-text-secondary" />
+              {item.content.pinned ? "Unpin" : "Pin to top"}
+            </button>
+          )}
+          {username && (
+            <button
+              type="button"
+              role="menuitem"
+              className={MENU_ITEM}
+              onClick={() => {
+                void copy(`u:${item.id}`, username);
+                setOpen(false);
+              }}
+            >
+              <User className="h-4 w-4 text-text-secondary" />
+              Copy username
+            </button>
+          )}
+          {password && (
+            <button
+              type="button"
+              role="menuitem"
+              className={MENU_ITEM}
+              onClick={() => {
+                void copy(`p:${item.id}`, password);
+                setOpen(false);
+              }}
+            >
+              <KeyRound className="h-4 w-4 text-text-secondary" />
+              Copy password
+            </button>
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            className={MENU_ITEM}
+            onClick={() => {
+              onToggleFavorite(item.id);
+              setOpen(false);
+            }}
+          >
+            <Star className="h-4 w-4 text-text-secondary" />
+            {item.favorite ? "Unfavorite" : "Favorite"}
+          </button>
+          {onRequestDelete && (
+            <button
+              type="button"
+              role="menuitem"
+              className={cn(MENU_ITEM, "text-destructive")}
+              onClick={() => {
+                onRequestDelete(item.id);
+                setOpen(false);
+              }}
+            >
+              <Trash2 className="h-4 w-4" />
+              Delete
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -48,12 +199,13 @@ export function CredentialTable({
   onSelect,
   onToggleFavorite,
   onTogglePin,
+  onRequestDelete,
   clipboardClearSeconds,
 }: CredentialTableProps) {
   const { copy, copiedKey } = useCopyToClipboard(clipboardClearSeconds);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+    <div className="rounded-2xl border border-border bg-card shadow-sm">
       <table className="w-full table-fixed border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-border bg-surface-2/60 text-xs uppercase tracking-wide text-text-muted">
@@ -72,7 +224,7 @@ export function CredentialTable({
             >
               Updated
             </th>
-            <th scope="col" className="w-[7.5rem] px-3 py-3 text-right">
+            <th scope="col" className="w-14 px-3 py-3 text-right">
               <span className="sr-only">Actions</span>
             </th>
           </tr>
@@ -123,80 +275,17 @@ export function CredentialTable({
                 </td>
                 <td className="px-3 py-2.5">
                   <div className="flex items-center justify-end gap-0.5">
-                    {!item.decryptFailed && onTogglePin && (
-                      <button
-                        type="button"
-                        aria-label={
-                          item.content.pinned ? "Unpin" : "Pin to top"
-                        }
-                        aria-pressed={item.content.pinned === true}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onTogglePin(item.id);
-                        }}
-                        className={ACTION_BUTTON}
-                      >
-                        <Pin
-                          className="h-4 w-4"
-                          fill={item.content.pinned ? "currentColor" : "none"}
-                        />
-                      </button>
-                    )}
-                    {username && (
-                      <button
-                        type="button"
-                        aria-label={`Copy username for ${title}`}
-                        title="Copy username"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void copy(`u:${item.id}`, username);
-                        }}
-                        className={cn(ACTION_BUTTON, HOVER_REVEAL)}
-                      >
-                        {copiedKey === `u:${item.id}` ? (
-                          <Check className="h-4 w-4 text-success" />
-                        ) : (
-                          <User className="h-4 w-4" strokeWidth={1.75} />
-                        )}
-                      </button>
-                    )}
-                    {password && (
-                      <button
-                        type="button"
-                        aria-label={`Copy password for ${title}`}
-                        title="Copy password"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void copy(`p:${item.id}`, password);
-                        }}
-                        className={cn(ACTION_BUTTON, HOVER_REVEAL)}
-                      >
-                        {copiedKey === `p:${item.id}` ? (
-                          <Check className="h-4 w-4 text-success" />
-                        ) : (
-                          <KeyRound className="h-4 w-4" strokeWidth={1.75} />
-                        )}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      aria-label={item.favorite ? "Unfavorite" : "Favorite"}
-                      aria-pressed={item.favorite}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleFavorite(item.id);
-                      }}
-                      className={ACTION_BUTTON}
-                    >
-                      <Star
-                        className={cn(
-                          "h-4 w-4",
-                          item.favorite && "text-warning",
-                        )}
-                        strokeWidth={1.75}
-                        fill={item.favorite ? "currentColor" : "none"}
-                      />
-                    </button>
+                    <CredentialActions
+                      item={item}
+                      title={title}
+                      username={username}
+                      password={password}
+                      copiedKey={copiedKey}
+                      copy={copy}
+                      onTogglePin={onTogglePin}
+                      onToggleFavorite={onToggleFavorite}
+                      onRequestDelete={onRequestDelete}
+                    />
                   </div>
                 </td>
               </tr>

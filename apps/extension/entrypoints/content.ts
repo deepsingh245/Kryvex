@@ -33,7 +33,7 @@ const commonStyles = `
     box-shadow: 0 16px 48px rgba(0,0,0,.34);
   }
   .brand { display:flex; align-items:center; gap:9px; font-weight:750; letter-spacing:.08em; }
-  .brand img { width:22px; height:22px; object-fit:contain; }
+  .brand img { width:22px; height:22px; object-fit:contain; filter:brightness(2.5) saturate(1.1); }
   .muted { color:#94a3b8; font-size:12px; line-height:1.45; }
   .primary, .secondary, .ghost, .choice {
     min-height:36px; border-radius:10px; cursor:pointer; transition:background 150ms ease,border-color 150ms ease;
@@ -47,6 +47,7 @@ const commonStyles = `
   button:focus-visible { outline:2px solid #818cf8; outline-offset:2px; }
   @media (prefers-color-scheme: light) {
     .surface { color:#0f172a; background:#fff; border-color:#c7d2e5; box-shadow:0 16px 44px rgba(30,41,59,.18); }
+    .brand img { filter:none; }
     .muted { color:#64748b; }
     .secondary { border-color:#c7d2e5; background:#f8faff; color:#0f172a; }
     .secondary:hover, .choice:hover { background:#eef2ff; border-color:#4f46e5; }
@@ -313,7 +314,7 @@ function addIcon(input: HTMLInputElement): void {
   const image = document.createElement("img");
   image.alt = "";
   image.src = chrome.runtime.getURL("brand/kryvex-mark.png");
-  image.style.cssText = "width:18px;height:18px;object-fit:contain;";
+  image.style.cssText = "width:18px;height:18px;object-fit:contain;filter:brightness(2.5) saturate(1.1);";
   button.append(image);
   button.addEventListener("click", (event) => {
     if (!event.isTrusted) return;

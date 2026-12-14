@@ -26,7 +26,7 @@ export function Logo({
         width={markSize}
         height={markSize}
         alt={showWordmark ? "" : "Kryvex"}
-        className="shrink-0 object-contain"
+        className="kryvex-brand-mark shrink-0 object-contain"
       />
       {showWordmark && (
         <span

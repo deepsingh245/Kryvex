@@ -88,9 +88,18 @@
   color-scheme: dark;
 }
 
+/* Lift the navy facets of the transparent mark against dark surfaces. */
+:root[data-theme="dark"] .kryvex-brand-mark {
+  filter: brightness(2.5) saturate(1.1);
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
+  }
+
+  :root:not([data-theme]) .kryvex-brand-mark {
+    filter: brightness(2.5) saturate(1.1);
   }
 }
 

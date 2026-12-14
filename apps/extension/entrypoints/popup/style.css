@@ -110,6 +110,11 @@ input:focus-visible {
   object-fit: contain;
 }
 
+:root:not([data-theme="light"]) .brand img,
+:root:not([data-theme="light"]) .instruction img {
+  filter: brightness(2.5) saturate(1.1);
+}
+
 .icon-button {
   width: 40px;
   height: 40px;

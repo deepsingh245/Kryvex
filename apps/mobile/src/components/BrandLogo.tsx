@@ -29,22 +29,15 @@ export function BrandLogo({
       accessibilityLabel="Kryvex"
       style={[styles.root, style]}
     >
-      <View
-        style={[
-          styles.markPlate,
-          {
-            width: size,
-            height: size,
-            borderRadius: Math.round(size * 0.24),
-          },
-        ]}
-      >
-        <Image
-          source={kryvexMark}
-          resizeMode="contain"
-          style={{ width: size * 0.9, height: size * 0.9 }}
-        />
-      </View>
+      <Image
+        source={kryvexMark}
+        resizeMode="contain"
+        style={{
+          width: size,
+          height: size,
+          ...(inverse ? { tintColor: "#b9d6ff" } : {}),
+        }}
+      />
       {showWordmark && (
         <Text
           accessible={false}
@@ -59,13 +52,6 @@ export function BrandLogo({
 
 const styles = StyleSheet.create({
   root: { flexDirection: "row", alignItems: "center", gap: 10 },
-  markPlate: {
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#f8fbff",
-    borderWidth: 1,
-    borderColor: "rgba(15, 23, 42, 0.10)",
-  },
   wordmark: {
     fontSize: 17,
     fontWeight: "800",

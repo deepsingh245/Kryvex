@@ -1,12 +1,14 @@
 "use client";
 
-import { Plus, Upload } from "lucide-react";
+import { Plus, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   Alert,
+  Button,
   buttonVariants,
   cn,
+  Dialog,
   EmptyState,
   SearchInput,
   Select,
@@ -43,6 +45,7 @@ interface VaultDashboardProps {
   addHref: string;
   onToggleFavorite: (id: string) => void;
   onTogglePin?: ((id: string) => void) | undefined;
+  onDelete?: ((id: string) => Promise<void>) | undefined;
   clipboardClearSeconds?: number | undefined;
 }
 
@@ -72,12 +75,16 @@ export function VaultDashboard({
   addHref,
   onToggleFavorite,
   onTogglePin,
+  onDelete,
   clipboardClearSeconds,
 }: VaultDashboardProps) {
   const isDesktop = useIsDesktopUp();
   const [sort, setSort] = useState<SortKey>("recent");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const sorted = useMemo(() => {
     return sortPinnedItems(
@@ -98,6 +105,20 @@ export function VaultDashboard({
   function handleSelect(id: string) {
     setSelectedId(id);
     if (!isDesktop) setSheetOpen(true);
+  }
+
+  async function confirmDelete() {
+    if (!deleteTargetId || !onDelete) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await onDelete(deleteTargetId);
+      setDeleteTargetId(null);
+    } catch {
+      setDeleteError("Failed to delete item. Please try again.");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   const showEmpty = !loading && sorted.length === 0;
@@ -221,6 +242,14 @@ export function VaultDashboard({
               onSelect={handleSelect}
               onToggleFavorite={onToggleFavorite}
               onTogglePin={onTogglePin}
+              onRequestDelete={
+                onDelete
+                  ? (id) => {
+                      setDeleteError(null);
+                      setDeleteTargetId(id);
+                    }
+                  : undefined
+              }
               clipboardClearSeconds={clipboardClearSeconds}
             />
           )}
@@ -255,6 +284,39 @@ export function VaultDashboard({
           />
         </Sheet>
       )}
+      <Dialog
+        open={deleteTargetId !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteTargetId(null);
+        }}
+        title="Delete this item?"
+        description="This cannot be undone from this device."
+      >
+        {deleteError && (
+          <p role="alert" className="mb-3 text-sm text-destructive">
+            {deleteError}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setDeleteTargetId(null)}
+            disabled={deleting}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() => void confirmDelete()}
+            disabled={deleting}
+          >
+            <Trash2 className="h-4 w-4" />
+            {deleting ? "Deleting…" : "Delete"}
+          </Button>
+        </div>
+      </Dialog>
     </main>
   );
 }

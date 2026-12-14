@@ -24,6 +24,13 @@ the master prompt this project was scoped from).
 
 ## 2. Architecture
 
+The transparent brand mark is shared by web, mobile, and extension. Dark
+surfaces brighten or tint its navy facets for visibility without a backing
+tile; see `KRYVEX_UI_README.md` §3.
+The web dashboard table groups its row actions in a three-dot menu and uses
+the existing confirmed soft-delete flow for Delete; see
+`docs/ARCHITECTURE.md` §5.
+
 See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the system diagram,
 client lock state machine, end-to-end data flow, and monorepo rationale.
 
