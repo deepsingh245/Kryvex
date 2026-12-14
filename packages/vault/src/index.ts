@@ -47,3 +47,12 @@ export {
   PASSWORD_REMINDER_DAYS,
   withPasswordChangeDate,
 } from "./passwordReminders";
+
+export {
+  SIDEBAR_CATEGORIES,
+  defaultSidebarLayout,
+  decryptSidebarLayout,
+  encryptSidebarLayout,
+  sidebarLayoutSchema,
+} from "./sidebarLayout";
+export type { SidebarLayout, SidebarLink } from "./sidebarLayout";

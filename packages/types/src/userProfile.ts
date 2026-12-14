@@ -42,4 +42,7 @@ export interface UserProfileDocument {
   protectedVaultKeyByRecovery?: EncryptedEnvelope;
   createdAt: unknown; // Firestore Timestamp — typed precisely once read/write serialization is finalized
   settings: UserProfileSettings;
+  /** Encrypted navigation preferences; absent means the built-in layout. */
+  sidebarLayout?: EncryptedEnvelope;
+  sidebarLayoutRevision?: number;
 }

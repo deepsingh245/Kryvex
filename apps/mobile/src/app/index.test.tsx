@@ -5,6 +5,7 @@ import { Text as MockText } from "react-native";
 import type { DecryptedVaultItem } from "@kryvex/vault";
 import HomeScreen from "./index";
 import { useVaultItems } from "@/hooks/useVaultItems";
+import { useSidebarLayout } from "@/hooks/useSidebarLayout";
 import { useVault } from "@/providers/VaultProvider";
 
 const mockRouterPush = jest.fn();
@@ -26,8 +27,13 @@ jest.mock("@/hooks/useVaultItems", () => ({
   useVaultItems: jest.fn(),
 }));
 
+jest.mock("@/hooks/useSidebarLayout", () => ({
+  useSidebarLayout: jest.fn(),
+}));
+
 const mockedUseVault = jest.mocked(useVault);
 const mockedUseVaultItems = jest.mocked(useVaultItems);
+const mockedUseSidebarLayout = jest.mocked(useSidebarLayout);
 
 const UNLOCKED_STATE = {
   status: "UNLOCKED" as const,
@@ -80,6 +86,58 @@ function mockVaultItems(
 }
 
 describe("HomeScreen", () => {
+  beforeEach(() => {
+    mockedUseSidebarLayout.mockReturnValue({
+      version: 1,
+      links: [],
+      groups: [],
+    });
+  });
+
+  it("opens a synced tag view from a named group", async () => {
+    mockedUseVault.mockReturnValue({
+      state: UNLOCKED_STATE,
+      signUp: jest.fn(),
+      signIn: jest.fn(),
+      unlock: jest.fn(),
+      unlockWithBiometric: jest.fn(),
+      enableBiometric: jest.fn(),
+      disableBiometric: jest.fn(),
+      lock: jest.fn(),
+      signOut: jest.fn(),
+      settings: undefined,
+      reportActivity: jest.fn(),
+      updateSettings: jest.fn(),
+      regenerateRecoveryKey: jest.fn(),
+      sendRecoveryEmail: jest.fn(),
+      recoverVault: jest.fn(),
+    });
+    mockedUseSidebarLayout.mockReturnValue({
+      version: 1,
+      links: [],
+      groups: [
+        {
+          id: "g",
+          name: "Work",
+          links: [{ id: "t", kind: "tag", value: "kryvex" }],
+        },
+      ],
+    });
+    const tagged = loginItem();
+    const other = loginItem();
+    if (tagged.decryptFailed || other.decryptFailed)
+      throw new Error("Unreadable test item.");
+    tagged.content.tags = ["kryvex"];
+    other.id = "other";
+    other.content.title = "Other account";
+    mockVaultItems({ items: [tagged, other] });
+    await render(<HomeScreen />);
+    expect(screen.getByText("Work")).toBeTruthy();
+    await fireEvent.press(screen.getAllByText("kryvex")[0]!);
+    expect(screen.getByText("GitHub")).toBeTruthy();
+    expect(screen.queryByText("Other account")).toBeNull();
+  });
+
   it("shows the empty-vault message when UNLOCKED with no items", async () => {
     mockedUseVault.mockReturnValue({
       state: UNLOCKED_STATE,

@@ -8,7 +8,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   Alert,
@@ -33,6 +33,7 @@ import { ItemCard } from "@/components/vault/ItemCard";
 import { PasswordReminderNotice } from "@/components/vault/PasswordReminderNotice";
 import { TypeDenseList } from "@/components/vault/TypeDenseList";
 import { useVaultItems } from "@/hooks/useVaultItems";
+import { useSidebarLayout } from "@/hooks/useSidebarLayout";
 import {
   useVaultViewPreference,
   type VaultView,
@@ -102,6 +103,7 @@ const CATEGORY_HEADINGS: Record<string, string> = {
  * state. Gating now lives once in ../layout.tsx.
  */
 export default function Home() {
+  const router = useRouter();
   const { settings } = useVault();
   const {
     items,
@@ -113,14 +115,28 @@ export default function Home() {
     conflicts,
   } = useVaultItems();
   const searchParams = useSearchParams();
+  const { layout: sidebarLayout, loading: sidebarLoading } = useSidebarLayout();
   const favoritesOnly = searchParams.get("favorites") === "true";
-  const typeFilter = searchParams.get("type");
+  const viewId = searchParams.get("view");
+  const savedLink = [
+    ...sidebarLayout.links,
+    ...sidebarLayout.groups.flatMap((group) => group.links),
+  ].find((link) => link.id === viewId);
+  const typeFilter =
+    searchParams.get("type") ??
+    (savedLink?.kind === "category" ? savedLink.value : null);
+  const savedTag = savedLink?.kind === "tag" ? savedLink.value : undefined;
 
   const isTabletUp = useIsTabletUp();
 
   const [query, setQuery] = useState("");
-  const [tagFilter, setTagFilter] = useState<string | undefined>(undefined);
+  const [localTagFilter, setLocalTagFilter] = useState<string | undefined>();
+  const tagFilter = savedTag ?? (viewId ? undefined : localTagFilter);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  function setTagFilter(tag: string | undefined) {
+    setLocalTagFilter(tag);
+    if (viewId) router.replace("/");
+  }
   // Available for every category except the Files bucket (image/pdf/file
   // have nothing copyable inline). Persisted per device until the user
   // changes it — see useVaultViewPreference.
@@ -128,6 +144,7 @@ export default function Home() {
   const hasDenseView = typeFilter !== "files";
 
   const visible = useMemo(() => {
+    if (viewId && sidebarLoading) return [];
     const base = selectVisibleItems(
       { items },
       { query, tagFilter, favoritesOnly },
@@ -144,7 +161,15 @@ export default function Home() {
       );
     }
     return sortPinnedItems(base.filter((item) => item.type === typeFilter));
-  }, [items, query, tagFilter, favoritesOnly, typeFilter]);
+  }, [
+    items,
+    query,
+    tagFilter,
+    favoritesOnly,
+    typeFilter,
+    viewId,
+    sidebarLoading,
+  ]);
 
   // Unfiltered, non-deleted items — the dashboard's summary counts.
   const allVisible = useMemo(() => selectVisibleItems({ items }, {}), [items]);
@@ -166,11 +191,14 @@ export default function Home() {
     return Array.from(tags).sort();
   }, [items]);
 
-  const heading = favoritesOnly
-    ? "Favorites"
-    : typeFilter
-      ? (CATEGORY_HEADINGS[typeFilter] ?? "Your vault")
-      : "Your vault";
+  const heading =
+    tagFilter && !typeFilter && !favoritesOnly
+      ? tagFilter
+      : favoritesOnly
+        ? "Favorites"
+        : typeFilter
+          ? (CATEGORY_HEADINGS[typeFilter] ?? "Your vault")
+          : "Your vault";
 
   // Tablet and desktop get the dashboard; below `md` the original
   // single-column list below is unchanged.
@@ -181,7 +209,7 @@ export default function Home() {
         allItems={allVisible}
         reminderItems={reminderItems}
         visible={visible}
-        loading={loading}
+        loading={loading || (Boolean(viewId) && sidebarLoading)}
         loadError={loadError}
         conflictCount={conflicts.length}
         query={query}
@@ -191,7 +219,13 @@ export default function Home() {
         onTagFilterChange={setTagFilter}
         typeFilter={typeFilter}
         favoritesOnly={favoritesOnly}
-        addHref={typeFilter ? `/item/new?type=${typeFilter}` : "/item/new"}
+        addHref={
+          savedTag && viewId
+            ? `/item/new?view=${encodeURIComponent(viewId)}`
+            : typeFilter
+              ? `/item/new?type=${typeFilter}`
+              : "/item/new"
+        }
         onToggleFavorite={(id) => void toggleFavorite(id)}
         onTogglePin={(id) => void togglePin(id)}
         onDelete={softDeleteItem}
@@ -231,7 +265,13 @@ export default function Home() {
           Import
         </Link>
         <Link
-          href={typeFilter ? `/item/new?type=${typeFilter}` : "/item/new"}
+          href={
+            savedTag && viewId
+              ? `/item/new?view=${encodeURIComponent(viewId)}`
+              : typeFilter
+                ? `/item/new?type=${typeFilter}`
+                : "/item/new"
+          }
           className={buttonVariants({
             variant: "primary",
             className: "shrink-0",
@@ -324,9 +364,7 @@ export default function Home() {
                     type="button"
                     aria-pressed={tagFilter === tag}
                     onClick={() => {
-                      setTagFilter((current) =>
-                        current === tag ? undefined : tag,
-                      );
+                      setTagFilter(tagFilter === tag ? undefined : tag);
                       setFiltersOpen(false);
                     }}
                     className={cn(

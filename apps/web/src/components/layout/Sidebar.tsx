@@ -14,6 +14,7 @@ import {
   Shield,
   Star,
   StickyNote,
+  Tag,
   User,
   Wand2,
   type LucideIcon,
@@ -21,7 +22,9 @@ import {
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@kryvex/ui";
+import type { SidebarLink } from "@kryvex/vault";
 import { Logo } from "@/components/brand/Logo";
+import { useSidebarLayout } from "@/hooks/useSidebarLayout";
 import { useVault } from "@/providers/VaultProvider";
 
 const CATEGORIES: { label: string; type: string; icon: LucideIcon }[] = [
@@ -35,6 +38,41 @@ const CATEGORIES: { label: string; type: string; icon: LucideIcon }[] = [
   { label: "Files", type: "files", icon: Files },
   { label: "Government IDs", type: "governmentId", icon: IdCard },
 ];
+
+function SidebarItemLink({
+  link,
+  onHome,
+  typeFilter,
+  viewId,
+}: {
+  link: SidebarLink;
+  onHome: boolean;
+  typeFilter: string | null;
+  viewId: string | null;
+}) {
+  if (link.kind === "tag") {
+    return (
+      <NavLink
+        href={`/?view=${encodeURIComponent(link.id)}`}
+        active={onHome && viewId === link.id}
+        icon={Tag}
+      >
+        {link.value}
+      </NavLink>
+    );
+  }
+  const category = CATEGORIES.find((item) => item.type === link.value);
+  if (!category) return null;
+  return (
+    <NavLink
+      href={`/?type=${category.type}`}
+      active={onHome && !viewId && typeFilter === category.type}
+      icon={category.icon}
+    >
+      {category.label}
+    </NavLink>
+  );
+}
 
 function NavLink({
   href,
@@ -65,26 +103,28 @@ function NavLink({
 
 export function SidebarNav() {
   const { lock, signOut } = useVault();
+  const { layout } = useSidebarLayout();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
   const onHome = pathname === "/";
   const favoritesOnly = searchParams.get("favorites") === "true";
   const typeFilter = searchParams.get("type");
+  const viewId = searchParams.get("view");
 
   return (
     <>
       <div className="flex flex-col gap-1">
         <NavLink
           href="/"
-          active={onHome && !favoritesOnly && !typeFilter}
+          active={onHome && !favoritesOnly && !typeFilter && !viewId}
           icon={Layers}
         >
           All Items
         </NavLink>
         <NavLink
           href="/?favorites=true"
-          active={onHome && favoritesOnly}
+          active={onHome && favoritesOnly && !viewId}
           icon={Star}
         >
           Favorites
@@ -93,21 +133,44 @@ export function SidebarNav() {
 
       <div className="flex flex-col gap-1">
         <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-text-muted">
-          Categories
+          Quick access
         </p>
-        {CATEGORIES.map(({ label, type, icon }) => (
-          <NavLink
-            key={type}
-            href={`/?type=${type}`}
-            active={onHome && typeFilter === type}
-            icon={icon}
-          >
-            {label}
-          </NavLink>
+        {layout.links.map((link) => (
+          <SidebarItemLink
+            key={link.id}
+            link={link}
+            onHome={onHome}
+            typeFilter={typeFilter}
+            viewId={viewId}
+          />
         ))}
       </div>
 
+      {layout.groups.map((group) => (
+        <div key={group.id} className="flex flex-col gap-1">
+          <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-text-muted">
+            {group.name}
+          </p>
+          {group.links.map((link) => (
+            <SidebarItemLink
+              key={link.id}
+              link={link}
+              onHome={onHome}
+              typeFilter={typeFilter}
+              viewId={viewId}
+            />
+          ))}
+        </div>
+      ))}
+
       <div className="mt-auto flex flex-col gap-1 border-t border-border pt-3">
+        <NavLink
+          href="/sidebar"
+          active={pathname.startsWith("/sidebar")}
+          icon={Layers}
+        >
+          Customize sidebar
+        </NavLink>
         <NavLink
           href="/settings"
           active={pathname.startsWith("/settings")}

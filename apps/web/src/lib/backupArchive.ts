@@ -24,6 +24,8 @@ import { itemContentSchema, encryptedEnvelopeSchema } from "@kryvex/validation";
 import {
   attachmentEnvelopeToBlob,
   blobToAttachmentEnvelope,
+  sidebarLayoutSchema,
+  type SidebarLayout,
 } from "@kryvex/vault";
 import { z } from "zod";
 
@@ -53,6 +55,7 @@ const attachmentSchema = z.object({
 });
 const manifestSchema = z.object({
   version: z.literal(1),
+  sidebarLayout: sidebarLayoutSchema.optional(),
   items: z
     .array(
       z.object({
@@ -82,6 +85,7 @@ export async function createBackupArchive(
   items: AsyncIterable<BackupItemInput> | BackupItemInput[],
   password: string,
   output?: WritableStream<Uint8Array>,
+  sidebarLayout?: SidebarLayout,
 ): Promise<Blob | null> {
   if (password.length < 12)
     throw new Error("Choose a backup password of at least 12 characters.");
@@ -138,7 +142,11 @@ export async function createBackupArchive(
         attachments,
       });
     }
-    const manifest = manifestSchema.parse({ version: 1, items: manifestItems });
+    const manifest = manifestSchema.parse({
+      version: 1,
+      items: manifestItems,
+      sidebarLayout,
+    });
     const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest));
     if (manifestBytes.length > 20_000_000)
       throw new Error("Backup manifest exceeds the 20 MB limit.");
@@ -163,6 +171,7 @@ export async function createBackupArchive(
 
 export interface OpenBackup {
   items: BackupItem[];
+  sidebarLayout?: SidebarLayout | undefined;
   readAttachment: (entry: string) => Promise<Uint8Array>;
   close: () => Promise<void>;
 }
@@ -265,6 +274,7 @@ export async function openBackupArchive(
     let closed = false;
     return {
       items: manifest.items,
+      sidebarLayout: manifest.sidebarLayout,
       readAttachment,
       close: async () => {
         if (closed) return;

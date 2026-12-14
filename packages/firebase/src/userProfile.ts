@@ -8,10 +8,14 @@
 import {
   doc,
   getDoc,
+  onSnapshot,
+  runTransaction,
   serverTimestamp,
   setDoc,
   type Firestore,
+  type Unsubscribe,
 } from "firebase/firestore";
+import type { EncryptedEnvelope } from "@kryvex/types";
 
 export async function createUserProfileDocument(
   firestore: Firestore,
@@ -31,6 +35,49 @@ export async function fetchUserProfileDocument(
 ): Promise<unknown | undefined> {
   const snap = await getDoc(doc(firestore, "users", uid));
   return snap.exists() ? snap.data() : undefined;
+}
+
+export function subscribeUserProfileDocument(
+  firestore: Firestore,
+  uid: string,
+  onNext: (data: Record<string, unknown>) => void,
+  onError: (error: unknown) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(firestore, "users", uid),
+    (snap) => {
+      if (snap.exists()) onNext(snap.data());
+    },
+    onError,
+  );
+}
+
+export class SidebarLayoutConflictError extends Error {
+  constructor() {
+    super("Sidebar layout changed on another device.");
+    this.name = "SidebarLayoutConflictError";
+  }
+}
+
+/** Compare-and-swap the ciphertext only; Firestore never receives tag/group names. */
+export async function saveEncryptedSidebarLayout(
+  firestore: Firestore,
+  uid: string,
+  expectedRevision: number,
+  encryptedLayout: EncryptedEnvelope,
+): Promise<void> {
+  const ref = doc(firestore, "users", uid);
+  await runTransaction(firestore, async (transaction) => {
+    const snap = await transaction.get(ref);
+    if (!snap.exists()) throw new Error("Profile not found.");
+    const revision = snap.data().sidebarLayoutRevision;
+    const current = typeof revision === "number" ? revision : 0;
+    if (current !== expectedRevision) throw new SidebarLayoutConflictError();
+    transaction.update(ref, {
+      sidebarLayout: encryptedLayout,
+      sidebarLayoutRevision: current + 1,
+    });
+  });
 }
 
 /**

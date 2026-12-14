@@ -22,6 +22,17 @@ vi.mock("@/hooks/useVaultItems", () => ({
   newItemId: () => "generated-item-id",
 }));
 
+vi.mock("@/hooks/useSidebarLayout", () => ({
+  useSidebarLayout: () => ({
+    layout: {
+      version: 1,
+      links: [{ id: "saved-tag", kind: "tag", value: "kryvex" }],
+      groups: [],
+    },
+    loading: false,
+  }),
+}));
+
 vi.mock("@/hooks/useCreateAttachment", () => ({
   useCreateAttachment: vi.fn(),
 }));
@@ -77,6 +88,28 @@ describe("NewItemPage", () => {
   beforeEach(() => {
     searchParamsGet.mockReset();
     searchParamsGet.mockImplementation(() => null);
+  });
+
+  it("adds the selected saved-view tag without putting its name in the URL", async () => {
+    searchParamsGet.mockImplementation((key) =>
+      key === "view" ? "saved-tag" : null,
+    );
+    mockUseVault();
+    const createItem = vi.fn().mockResolvedValue("new-id");
+    mockVaultItems(createItem);
+    mockedUseCreateAttachment.mockReturnValue(vi.fn());
+    render(<NewItemPage />);
+    fireEvent.click(screen.getByText("Secure Note"));
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "My note" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() =>
+      expect(createItem).toHaveBeenCalledWith(
+        "secureNote",
+        expect.objectContaining({ tags: ["kryvex"] }),
+      ),
+    );
   });
 
   it("shows the type picker including image/pdf/file (Phase 6)", () => {

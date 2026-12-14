@@ -9,7 +9,8 @@ const { reminderSettings } = vi.hoisted(() => ({
   reminderSettings: { enabled: false },
 }));
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => ({ get: searchParamsGet }),
+  useSearchParams: () => ({ get: searchParamsGet, toString: () => "" }),
+  useRouter: () => ({ replace: vi.fn() }),
 }));
 
 vi.mock("@/providers/VaultProvider", () => ({
@@ -20,6 +21,17 @@ vi.mock("@/providers/VaultProvider", () => ({
 
 vi.mock("@/hooks/useVaultItems", () => ({
   useVaultItems: vi.fn(),
+}));
+
+vi.mock("@/hooks/useSidebarLayout", () => ({
+  useSidebarLayout: () => ({
+    layout: {
+      version: 1,
+      links: [{ id: "saved-tag", kind: "tag", value: "kryvex" }],
+      groups: [],
+    },
+    loading: false,
+  }),
 }));
 
 const mockedUseVaultItems = vi.mocked(useVaultItems);
@@ -214,6 +226,23 @@ describe("Home", () => {
     expect(screen.getByText("Add").closest("a")).toHaveAttribute(
       "href",
       "/item/new?type=email",
+    );
+  });
+
+  it("opens a saved tag view across item types", () => {
+    searchParamsGet.mockImplementation((key) =>
+      key === "view" ? "saved-tag" : null,
+    );
+    const tagged = loginItem();
+    if (tagged.decryptFailed) throw new Error("Test item is unreadable.");
+    tagged.content.tags = ["kryvex"];
+    mockVaultItems({ items: [tagged, emailItem()] });
+    render(<Home />);
+    expect(screen.getByText("GitHub")).toBeInTheDocument();
+    expect(screen.queryByText("Personal email")).not.toBeInTheDocument();
+    expect(screen.getByText("Add").closest("a")).toHaveAttribute(
+      "href",
+      "/item/new?view=saved-tag",
     );
   });
 

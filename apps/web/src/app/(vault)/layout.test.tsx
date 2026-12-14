@@ -14,6 +14,16 @@ vi.mock("@/providers/VaultProvider", () => ({
   useVault: vi.fn(),
 }));
 
+vi.mock("@/hooks/useSidebarLayout", () => ({
+  useSidebarLayout: () => ({
+    layout: { version: 1, links: [], groups: [] },
+    revision: 0,
+    loading: false,
+    error: null,
+    save: vi.fn(),
+  }),
+}));
+
 const mockedUseVault = vi.mocked(useVault);
 
 function mockVault(overrides: Partial<ReturnType<typeof useVault>> = {}) {

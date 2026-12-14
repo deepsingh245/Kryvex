@@ -19,6 +19,7 @@ import { BackLink } from "@/components/layout/BackLink";
 import { useCreateAttachment } from "@/hooks/useCreateAttachment";
 import { useIsDesktopUp } from "@/hooks/useMediaQuery";
 import { newItemId, useVaultItems } from "@/hooks/useVaultItems";
+import { useSidebarLayout } from "@/hooks/useSidebarLayout";
 import { useVault } from "@/providers/VaultProvider";
 
 const ATTACHMENT_TYPES = new Set<ItemType>(["image", "pdf", "file"]);
@@ -72,6 +73,13 @@ export default function NewItemPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const typeParam = searchParams.get("type");
+  const viewId = searchParams.get("view");
+  const { layout: sidebarLayout, loading: sidebarLoading } = useSidebarLayout();
+  const savedLink = [
+    ...sidebarLayout.links,
+    ...sidebarLayout.groups.flatMap((group) => group.links),
+  ].find((link) => link.id === viewId);
+  const tagParam = savedLink?.kind === "tag" ? savedLink.value : undefined;
   const { createItem } = useVaultItems();
   const isDesktop = useIsDesktopUp();
   const createAttachment = useCreateAttachment();
@@ -85,13 +93,23 @@ export default function NewItemPage() {
   // to return to where the user actually came from (the filtered
   // category), not fall back to a picker screen they never saw.
   const skippedPicker = initialTypeFromParam(typeParam) !== null;
-  const backHref = typeParam ? `/?type=${typeParam}` : "/";
+  const backHref =
+    tagParam && viewId
+      ? `/?view=${encodeURIComponent(viewId)}`
+      : typeParam
+        ? `/?type=${typeParam}`
+        : "/";
+  const withSelectedTag = (tags: string[]) =>
+    tagParam && !tags.includes(tagParam) ? [...tags, tagParam] : tags;
 
   async function handleSubmit(content: ItemContent) {
     setError(null);
     setSubmitting(true);
     try {
-      const id = await createItem(content.type, content);
+      const id = await createItem(content.type, {
+        ...content,
+        tags: withSelectedTag(content.tags),
+      });
       router.push(`/item/${id}`);
     } catch (err) {
       secureLogger.error("Failed to create item");
@@ -115,7 +133,7 @@ export default function NewItemPage() {
         {
           type,
           title: values.title,
-          tags: values.tags,
+          tags: withSelectedTag(values.tags),
           notes: values.notes,
           customFields: values.customFields,
           attachmentId,
@@ -151,7 +169,7 @@ export default function NewItemPage() {
         {
           type: "governmentId",
           title: values.title,
-          tags: values.tags,
+          tags: withSelectedTag(values.tags),
           notes: values.notes,
           customFields: values.customFields,
           frontAttachmentId,
@@ -167,6 +185,10 @@ export default function NewItemPage() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (viewId && sidebarLoading) {
+    return <main className="p-6">Loading saved view…</main>;
   }
 
   if (!selectedType) {

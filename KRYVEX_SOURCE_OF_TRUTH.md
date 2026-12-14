@@ -33,6 +33,10 @@ the existing confirmed soft-delete flow for Delete; see
 Optional 180-day saved-password reminders are calculated only after unlock
 from encrypted login/email content. The profile stores an opt-in boolean
 (absent means off); see `docs/DATA_MODEL.md` §2 and §4.
+Custom sidebar groups and category/tag links are encrypted under the vault key
+in the profile, synced by revision, available on web and native mobile, and
+included in encrypted backups. The web editor uses drag handles and the shared
+vault controls; see `docs/ARCHITECTURE.md` §5 and `docs/DATA_MODEL.md` §4.
 
 See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the system diagram,
 client lock state machine, end-to-end data flow, and monorepo rationale.
@@ -209,6 +213,12 @@ server-visible `passwordChangeRemindersEnabled` profile preference (absent is
 off). Web and mobile calculate due items only after unlock; the extension
 updates the date when it saves a changed login password. No server scheduler,
 push channel, or plaintext vault metadata is introduced.
+
+**December 2026 sidebar decision:** Sidebar groups and tag links live in one
+VEK-encrypted profile envelope with a plaintext revision number. Missing data
+uses the built-in category layout. Transactional compare-and-swap writes make
+concurrent edits visible to the user. Editing navigation never rewrites item
+tags. The encrypted backup manifest contains the layout for portable restore.
 
 ## 13. Known limitations
 

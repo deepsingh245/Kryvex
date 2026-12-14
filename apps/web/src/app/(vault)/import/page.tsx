@@ -6,12 +6,14 @@ import { Button, Input, Alert } from "@kryvex/ui";
 import {
   downloadAttachmentBlob,
   fetchAttachmentDocument,
+  fetchUserProfileDocument,
   fetchVaultItems,
   initializeKryvexFirebase,
 } from "@kryvex/firebase";
 import type { ItemContent, VaultItemDocument } from "@kryvex/types";
 import {
   attachmentDocumentSchema,
+  encryptedEnvelopeSchema,
   vaultItemDocumentSchema,
 } from "@kryvex/validation";
 import {
@@ -19,10 +21,13 @@ import {
   decryptAttachmentContent,
   decryptAttachmentFileName,
   decryptItemContent,
+  decryptSidebarLayout,
+  defaultSidebarLayout,
 } from "@kryvex/vault";
 import { BackLink } from "@/components/layout/BackLink";
 import { newItemId, useVaultItems } from "@/hooks/useVaultItems";
 import { useCreateAttachment } from "@/hooks/useCreateAttachment";
+import { useSidebarLayout } from "@/hooks/useSidebarLayout";
 import {
   createBackupArchive,
   openBackupArchive,
@@ -89,6 +94,8 @@ export default function ImportPage() {
   const { state } = useVault();
   const { items, loading, isOnline, conflicts, createItem } = useVaultItems();
   const createAttachment = useCreateAttachment();
+  const { revision: sidebarRevision, save: saveSidebarLayout } =
+    useSidebarLayout();
   const [file, setFile] = useState<File | null>(null);
   const [importPassword, setImportPassword] = useState("");
   const [backupPassword, setBackupPassword] = useState("");
@@ -97,6 +104,7 @@ export default function ImportPage() {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [copyRows, setCopyRows] = useState<Set<number>>(new Set());
   const [archive, setArchive] = useState<OpenBackup | null>(null);
+  const [restoreSidebar, setRestoreSidebar] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
@@ -128,6 +136,7 @@ export default function ImportPage() {
     }
     try {
       let rows: PreviewRow[];
+      let backupLayoutAvailable = false;
       if (file.name.toLowerCase().endsWith(".csv")) {
         if (file.size > 5_000_000)
           throw new Error("CSV exceeds the 5 MB limit.");
@@ -141,7 +150,9 @@ export default function ImportPage() {
       } else if (file.name.toLowerCase().endsWith(".kryvex")) {
         if (!importPassword) throw new Error("Enter the backup password.");
         const opened = await openBackupArchive(file, importPassword);
+        backupLayoutAvailable = Boolean(opened.sidebarLayout);
         setArchive(opened);
+        setRestoreSidebar(false);
         setImportPassword("");
         setWarnings([]);
         rows = opened.items.map((item, index) => ({
@@ -157,7 +168,7 @@ export default function ImportPage() {
         seen.add(key);
         return { ...row, match };
       });
-      if (rows.length === 0)
+      if (rows.length === 0 && !backupLayoutAvailable)
         throw new Error("No supported items were found in this file.");
       setPreview(rows);
       setCopyRows(
@@ -172,9 +183,25 @@ export default function ImportPage() {
   }
 
   async function importSelected() {
-    if (!isOnline || state.status !== "UNLOCKED" || !preview.length) return;
+    if (
+      !isOnline ||
+      state.status !== "UNLOCKED" ||
+      (!preview.length && !(archive?.sidebarLayout && restoreSidebar))
+    )
+      return;
     setBusy(true);
     setError(null);
+    if (restoreSidebar && archive?.sidebarLayout) {
+      try {
+        await saveSidebarLayout(archive.sidebarLayout, sidebarRevision);
+      } catch (error) {
+        setError(
+          error instanceof Error ? error.message : "Could not restore sidebar.",
+        );
+        setBusy(false);
+        return;
+      }
+    }
     let completed = 0;
     const failures: number[] = [];
     for (const row of preview) {
@@ -260,6 +287,15 @@ export default function ImportPage() {
       const { firestore, storage } = services();
       const uid = state.user.uid;
       const vek = state.vaultEncryptionKey;
+      const profile = (await fetchUserProfileDocument(firestore, uid)) as
+        Record<string, unknown> | undefined;
+      if (!profile) throw new Error("Profile is unavailable.");
+      const savedSidebarLayout = profile.sidebarLayout
+        ? decryptSidebarLayout(
+            vek,
+            encryptedEnvelopeSchema.parse(profile.sidebarLayout),
+          )
+        : defaultSidebarLayout();
       const remote = (await fetchVaultItems(firestore, uid)).map(
         (value) => vaultItemDocumentSchema.parse(value) as VaultItemDocument,
       );
@@ -334,6 +370,7 @@ export default function ImportPage() {
         backupItems(),
         backupPassword,
         writable ?? undefined,
+        savedSidebarLayout,
       );
       if (writable) {
         await (writable as BackupWritable).close();
@@ -382,6 +419,7 @@ export default function ImportPage() {
           aria-label="Import file"
           onChange={(e) => {
             setArchive(null);
+            setRestoreSidebar(false);
             setFile(e.target.files?.[0] ?? null);
             setPreview([]);
             setResult(null);
@@ -409,12 +447,22 @@ export default function ImportPage() {
             {warnings.slice(0, 5).join(" ")}
           </Alert>
         )}
-        {preview.length > 0 && (
+        {(preview.length > 0 || archive?.sidebarLayout) && (
           <div className="flex flex-col gap-3">
             <p className="text-sm">
               {preview.length} valid items. Matches are skipped unless you
               choose to import a copy.
             </p>
+            {archive?.sidebarLayout && (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={restoreSidebar}
+                  onChange={(event) => setRestoreSidebar(event.target.checked)}
+                />
+                Restore saved sidebar groups and links from this backup
+              </label>
+            )}
             <div className="max-h-80 overflow-auto rounded-lg border border-border">
               {preview.map((row) => (
                 <label
@@ -444,9 +492,12 @@ export default function ImportPage() {
             </div>
             <Button
               onClick={() => void importSelected()}
-              disabled={busy || !isOnline || copyRows.size === 0}
+              disabled={
+                busy || !isOnline || (copyRows.size === 0 && !restoreSidebar)
+              }
             >
               Import {copyRows.size} selected
+              {restoreSidebar ? " and restore sidebar" : ""}
             </Button>
           </div>
         )}
@@ -454,8 +505,8 @@ export default function ImportPage() {
       <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
         <h2 className="font-semibold">Export encrypted backup</h2>
         <p className="text-sm text-text-secondary">
-          Includes all vault items and attachments. Keep this password safe; it
-          is required to restore the file.
+          Includes all vault items, attachments, and saved sidebar layout. Keep
+          this password safe; it is required to restore the file.
         </p>
         <Input
           type="password"

@@ -63,6 +63,27 @@ describe("encrypted Kryvex backup", () => {
     await opened.close();
   }, 30_000);
 
+  it("restores an encrypted sidebar layout alongside items", async () => {
+    const sidebarLayout = {
+      version: 1 as const,
+      links: [{ id: "t1", kind: "tag" as const, value: "kryvex" }],
+      groups: [{ id: "g1", name: "Work", links: [] }],
+    };
+    const blob = (await createBackupArchive(
+      [],
+      password,
+      undefined,
+      sidebarLayout,
+    ))!;
+    expect(await blob.text()).not.toContain("Work");
+    const opened = await openBackupArchive(
+      new File([blob], "vault.kryvex"),
+      password,
+    );
+    expect(opened.sidebarLayout).toEqual(sidebarLayout);
+    await opened.close();
+  }, 30_000);
+
   it("rejects the wrong password without exposing content", async () => {
     const blob = (await createBackupArchive(
       [

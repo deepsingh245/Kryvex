@@ -42,6 +42,9 @@ export {
 export {
   createUserProfileDocument,
   fetchUserProfileDocument,
+  saveEncryptedSidebarLayout,
+  SidebarLayoutConflictError,
+  subscribeUserProfileDocument,
   updateUserProfileDocument,
 } from "./userProfile";
 

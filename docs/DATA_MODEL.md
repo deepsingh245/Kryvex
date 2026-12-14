@@ -331,6 +331,14 @@ since phones freeze timers in hidden pages.
 preference. Missing means off. The server never sees password ages, due item
 counts, titles, or reminder content; clients calculate those only after unlock.
 
+The optional `sidebarLayout` profile field is an AES-256-GCM envelope encrypted
+with the Vault Encryption Key. Its plaintext contains ordered category/tag
+links and named groups. `sidebarLayoutRevision` is a server-visible integer
+used for transactional compare-and-swap writes; both fields are absent on
+older profiles, which use the built-in category layout. Tag and group names
+never appear in plaintext profile fields. Sidebar layout is also stored inside
+the encrypted Kryvex backup manifest.
+
 **`protectedVaultKey` is optional** (added Phase 2, implementing this
 document for the first time): the profile document is created at signup
 (Phase 2) with `uid`/`email`/`kdfSalt`/`kdfParams`/`createdAt`/`settings`

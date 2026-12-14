@@ -15,10 +15,12 @@ import {
   selectVisibleItems,
   sortPinnedItems,
   type DecryptedVaultItem,
+  type SidebarLink,
 } from "@kryvex/vault";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ItemTypeBadge } from "@/components/ItemTypeBadge";
 import { useVaultItems } from "@/hooks/useVaultItems";
+import { useSidebarLayout } from "@/hooks/useSidebarLayout";
 import { useVault } from "@/providers/VaultProvider";
 
 /**
@@ -30,17 +32,44 @@ export default function HomeScreen() {
   const { state, settings, lock, signOut } = useVault();
   const router = useRouter();
   const { items, loading, toggleFavorite, conflicts } = useVaultItems();
+  const sidebarLayout = useSidebarLayout();
   const [query, setQuery] = useState("");
   const [tagFilter, setTagFilter] = useState<string | undefined>(undefined);
+  const [categoryFilter, setCategoryFilter] = useState<string | undefined>(
+    undefined,
+  );
   const [favoritesOnly, setFavoritesOnly] = useState(false);
 
-  const visible = useMemo(
-    () =>
-      sortPinnedItems(
-        selectVisibleItems({ items }, { query, tagFilter, favoritesOnly }),
-      ),
-    [items, query, tagFilter, favoritesOnly],
-  );
+  const visible = useMemo(() => {
+    const base = selectVisibleItems(
+      { items },
+      { query, tagFilter, favoritesOnly },
+    );
+    return sortPinnedItems(
+      categoryFilter === "files"
+        ? base.filter((item) => ["image", "pdf", "file"].includes(item.type))
+        : categoryFilter
+          ? base.filter((item) => item.type === categoryFilter)
+          : base,
+    );
+  }, [items, query, tagFilter, favoritesOnly, categoryFilter]);
+  const categoryNames: Record<string, string> = {
+    login: "Logins",
+    email: "Emails",
+    secureNote: "Secure Notes",
+    card: "Cards",
+    identity: "Identities",
+    apiKey: "API Keys",
+    recoveryCodes: "Recovery Codes",
+    files: "Files",
+    governmentId: "Government IDs",
+  };
+  function openSavedView(link: SidebarLink) {
+    setQuery("");
+    setFavoritesOnly(false);
+    setTagFilter(link.kind === "tag" ? link.value : undefined);
+    setCategoryFilter(link.kind === "category" ? link.value : undefined);
+  }
   const reminderItems = useMemo(
     () =>
       settings?.passwordChangeRemindersEnabled
@@ -70,7 +99,8 @@ export default function HomeScreen() {
           <View style={styles.vaultTitle}>
             <BrandLogo size={34} showWordmark={false} />
             <Text style={[styles.title, { color: KRYVEX_BRAND_COLOR }]}>
-              Your vault
+              {tagFilter ??
+                (categoryFilter ? categoryNames[categoryFilter] : "Your vault")}
             </Text>
           </View>
           <View style={styles.headerActions}>
@@ -133,6 +163,56 @@ export default function HomeScreen() {
           value={query}
           onChangeText={setQuery}
         />
+
+        <ScrollView
+          style={styles.savedViews}
+          showsVerticalScrollIndicator={false}
+          nestedScrollEnabled
+        >
+          <TouchableOpacity
+            onPress={() => {
+              setTagFilter(undefined);
+              setCategoryFilter(undefined);
+              setFavoritesOnly(false);
+            }}
+          >
+            <Text style={styles.savedViewHeading}>All items</Text>
+          </TouchableOpacity>
+          <Text style={styles.savedViewHeading}>Your links</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {sidebarLayout.links.map((link) => (
+              <TouchableOpacity
+                key={link.id}
+                style={styles.savedViewChip}
+                onPress={() => openSavedView(link)}
+              >
+                <Text>
+                  {link.kind === "tag" ? link.value : categoryNames[link.value]}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+          {sidebarLayout.groups.map((group) => (
+            <View key={group.id}>
+              <Text style={styles.savedViewHeading}>{group.name}</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                {group.links.map((link) => (
+                  <TouchableOpacity
+                    key={link.id}
+                    style={styles.savedViewChip}
+                    onPress={() => openSavedView(link)}
+                  >
+                    <Text>
+                      {link.kind === "tag"
+                        ? link.value
+                        : categoryNames[link.value]}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+          ))}
+        </ScrollView>
 
         <TouchableOpacity
           style={styles.favoritesToggle}
@@ -266,6 +346,22 @@ const styles = StyleSheet.create({
     borderColor: "#d1d5db",
     borderRadius: 6,
     padding: 10,
+  },
+  savedViews: { maxHeight: 150, flexGrow: 0 },
+  savedViewHeading: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#6b7280",
+    marginBottom: 5,
+  },
+  savedViewChip: {
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginRight: 6,
+    marginBottom: 7,
   },
   favoritesToggle: { alignSelf: "flex-start" },
   favoritesToggleText: { fontSize: 13 },
