@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Pencil, Star } from "lucide-react";
+import { ExternalLink, Pencil, Pin, Star } from "lucide-react";
 import Link from "next/link";
 import { buttonVariants, cn, ItemTypeBadge } from "@kryvex/ui";
 import type { DecryptedVaultItem } from "@kryvex/vault";
@@ -10,6 +10,7 @@ import { formatUpdated } from "./itemMeta";
 interface ItemDetailPaneProps {
   item: DecryptedVaultItem | null;
   onToggleFavorite: (id: string) => void;
+  onTogglePin?: ((id: string) => void) | undefined;
   clipboardClearSeconds?: number | undefined;
   className?: string;
 }
@@ -18,6 +19,7 @@ interface ItemDetailPaneProps {
 export function ItemDetailPane({
   item,
   onToggleFavorite,
+  onTogglePin,
   clipboardClearSeconds,
   className,
 }: ItemDetailPaneProps) {
@@ -59,6 +61,20 @@ export function ItemDetailPane({
             )}
           </div>
         </div>
+        {!item.decryptFailed && onTogglePin && (
+          <button
+            type="button"
+            onClick={() => onTogglePin(item.id)}
+            aria-label={item.content.pinned ? "Unpin" : "Pin to top"}
+            aria-pressed={item.content.pinned === true}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-text-muted hover:text-foreground"
+          >
+            <Pin
+              className="h-[18px] w-[18px]"
+              fill={item.content.pinned ? "currentColor" : "none"}
+            />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onToggleFavorite(item.id)}

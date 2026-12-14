@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { Calendar, Pencil, Pin, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -19,7 +19,8 @@ export default function ItemDetailPage() {
   const { settings } = useVault();
   const router = useRouter();
   const params = useParams<{ id: string }>();
-  const { items, loading, toggleFavorite, softDeleteItem } = useVaultItems();
+  const { items, loading, toggleFavorite, togglePin, softDeleteItem } =
+    useVaultItems();
   const [deleting, setDeleting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -92,6 +93,18 @@ export default function ItemDetailPage() {
           favorite={item.favorite}
           onToggle={() => void toggleFavorite(item.id)}
         />
+        {!item.decryptFailed && (
+          <Button
+            variant="ghost"
+            onClick={() => void togglePin(item.id)}
+            aria-label={item.content.pinned ? "Unpin" : "Pin to top"}
+          >
+            <Pin
+              className="h-4 w-4"
+              fill={item.content.pinned ? "currentColor" : "none"}
+            />
+          </Button>
+        )}
       </div>
 
       <ItemDetailBody

@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, MoreHorizontal, Pencil, Star } from "lucide-react";
+import { ExternalLink, MoreHorizontal, Pencil, Pin, Star } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -93,9 +93,11 @@ export function FavoriteButton({
 function ItemActionsMenu({
   item,
   title,
+  onTogglePin,
 }: {
   item: DecryptedVaultItem;
   title: string;
+  onTogglePin?: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -137,6 +139,20 @@ function ItemActionsMenu({
           className="absolute right-0 top-full z-20 mt-1 w-44 origin-top-right rounded-lg border border-border bg-card p-1 shadow-lg transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] starting:scale-95 starting:opacity-0"
         >
           {!item.decryptFailed && (
+            <button
+              role="menuitem"
+              type="button"
+              className={menuItem}
+              onClick={() => {
+                onTogglePin?.();
+                setOpen(false);
+              }}
+            >
+              <Pin className="h-4 w-4 text-text-secondary" strokeWidth={1.75} />
+              {item.content.pinned ? "Unpin" : "Pin to top"}
+            </button>
+          )}
+          {!item.decryptFailed && (
             <Link
               role="menuitem"
               href={`/item/${item.id}/edit`}
@@ -172,11 +188,13 @@ function ItemActionsMenu({
 export function ItemRowHeader({
   item,
   onToggleFavorite,
+  onTogglePin,
   actions,
   showSubtitle = true,
 }: {
   item: DecryptedVaultItem;
   onToggleFavorite: () => void;
+  onTogglePin?: (() => void) | undefined;
   actions: "edit" | "menu";
   /** Off when the same value is already shown as a field below. */
   showSubtitle?: boolean;
@@ -211,6 +229,19 @@ export function ItemRowHeader({
             favorite={item.favorite}
             onToggle={onToggleFavorite}
           />
+          {!item.decryptFailed && onTogglePin && actions === "edit" && (
+            <IconButton
+              size="sm"
+              onClick={onTogglePin}
+              aria-label={item.content.pinned ? "Unpin" : "Pin to top"}
+              aria-pressed={item.content.pinned === true}
+            >
+              <Pin
+                className="h-4 w-4"
+                fill={item.content.pinned ? "currentColor" : "none"}
+              />
+            </IconButton>
+          )}
           {actions === "edit" ? (
             !item.decryptFailed && (
               <Link
@@ -222,7 +253,11 @@ export function ItemRowHeader({
               </Link>
             )
           ) : (
-            <ItemActionsMenu item={item} title={title} />
+            <ItemActionsMenu
+              item={item}
+              title={title}
+              onTogglePin={onTogglePin}
+            />
           )}
         </div>
       </div>

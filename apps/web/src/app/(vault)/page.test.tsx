@@ -57,6 +57,7 @@ function mockVaultItems(
     createItem: vi.fn(),
     updateItem: vi.fn(),
     toggleFavorite: vi.fn(),
+    togglePin: vi.fn(),
     softDeleteItem: vi.fn(),
     resolveConflict: vi.fn(),
     importExternalConflict: vi.fn(),

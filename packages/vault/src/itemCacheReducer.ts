@@ -105,3 +105,17 @@ export function selectVisibleItems(
     return true;
   });
 }
+
+/** Stable pin-first ordering after filtering; encrypted pin metadata is only
+ * available once the item has been decrypted on the client. */
+export function sortPinnedItems(
+  items: DecryptedVaultItem[],
+  compare?: (a: DecryptedVaultItem, b: DecryptedVaultItem) => number,
+): DecryptedVaultItem[] {
+  return [...items].sort((a, b) => {
+    const pinned =
+      Number(!b.decryptFailed && b.content.pinned === true) -
+      Number(!a.decryptFailed && a.content.pinned === true);
+    return pinned || (compare?.(a, b) ?? 0);
+  });
+}

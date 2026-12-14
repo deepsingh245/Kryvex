@@ -1067,3 +1067,19 @@ settings screens. Login: Argon2 moved to a Web Worker with progress and
 KDF params are prefetched; numbers and the WASM recommendation are in
 `docs/DEVELOPMENT.md` §7a. No data-model, Firestore rules or KDF parameter
 change.
+
+Import/backup and pin pass (Dec 2026): the web vault now previews Chrome,
+Firefox, Bitwarden and 1Password CSV exports, detects likely matches, and lets
+the user skip or import a copy. A versioned `.kryvex` ZIP backup exports and
+restores active items and attachments; its manifest and file entries are
+encrypted in the browser using a separate backup password (Argon2id, HKDF
+domain `kryvex-backup-v1`, AES-256-GCM). New records are re-encrypted for the
+destination vault with fresh IDs. `ItemContentBase.pinned` is encrypted,
+optional and defaults false; web provides Pin/Unpin, and mobile honors the
+synced pinned-first order. This adds no server plaintext capability or
+Firestore collection change. See `docs/DATA_MODEL.md` and
+`docs/CRYPTOGRAPHIC_ARCHITECTURE.md` §12.
+
+Decisions: pin state remains inside encrypted item content rather than adding
+a plaintext envelope field; backups use a separately chosen password and a
+distinct HKDF domain, never the Firebase Auth secret or a server-held key.

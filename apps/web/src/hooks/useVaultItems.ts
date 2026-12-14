@@ -160,9 +160,12 @@ export interface UseVaultItemsResult {
     content: ItemContent,
     attachmentRefs?: string[],
     id?: string,
+    favorite?: boolean,
+    serverFirst?: boolean,
   ) => Promise<string>;
   updateItem: (id: string, content: ItemContent) => Promise<void>;
   toggleFavorite: (id: string) => Promise<void>;
+  togglePin: (id: string) => Promise<void>;
   softDeleteItem: (id: string) => Promise<void>;
   resolveConflict: (
     itemId: string,
@@ -442,7 +445,14 @@ export function useVaultItems(): UseVaultItemsResult {
       dispatchSync({ type: "IMPORT_CONFLICT", conflict });
     },
 
-    async createItem(type, content, attachmentRefs = [], id = newItemId()) {
+    async createItem(
+      type,
+      content,
+      attachmentRefs = [],
+      id = newItemId(),
+      favorite = false,
+      serverFirst = false,
+    ) {
       const { uid, vaultEncryptionKey } = requireUnlocked();
       const { wrappedItemKey, encryptedData } = encryptItemContent(
         vaultEncryptionKey,
@@ -456,11 +466,32 @@ export function useVaultItems(): UseVaultItemsResult {
         createdAt: null,
         updatedAt: null,
         deleted: false,
-        favorite: false,
+        favorite,
         wrappedItemKey,
         encryptedData,
         attachmentRefs,
       };
+      if (serverFirst) {
+        // Bulk import must not claim an item was imported while its write is
+        // only in this hook's in-memory pending queue. Confirm on Firestore
+        // first, then populate the encrypted local cache.
+        await createVaultItem(
+          getServices().firestore,
+          uid,
+          id,
+          envelope as unknown as Record<string, unknown>,
+        );
+        dispatchCache({
+          type: "ITEM_UPSERTED",
+          item: { ...envelope, decryptFailed: false, content },
+        });
+        try {
+          await localStore.putMany(uid, [envelope]);
+        } catch {
+          secureLogger.error("Imported item local cache write failed", { id });
+        }
+        return id;
+      }
       dispatchCache({
         type: "ITEM_UPSERTED",
         item: { ...envelope, decryptFailed: false, content },
@@ -520,6 +551,16 @@ export function useVaultItems(): UseVaultItemsResult {
         item: { ...existing, ...envelope },
       });
       await writeAndTrack(uid, envelope, "update");
+    },
+
+    async togglePin(id) {
+      const existing = cache.items.find((i) => i.id === id);
+      if (!existing || existing.decryptFailed)
+        throw new Error("Item unavailable.");
+      await result.updateItem(id, {
+        ...existing.content,
+        pinned: !existing.content.pinned,
+      });
     },
 
     async softDeleteItem(id) {

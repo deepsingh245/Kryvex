@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
@@ -14,6 +14,7 @@ import {
   Skeleton,
 } from "@kryvex/ui";
 import type { DecryptedVaultItem } from "@kryvex/vault";
+import { sortPinnedItems } from "@kryvex/vault";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { useIsDesktopUp } from "@/hooks/useMediaQuery";
 import { CredentialTable } from "./CredentialTable";
@@ -41,6 +42,7 @@ interface VaultDashboardProps {
   favoritesOnly: boolean;
   addHref: string;
   onToggleFavorite: (id: string) => void;
+  onTogglePin?: ((id: string) => void) | undefined;
   clipboardClearSeconds?: number | undefined;
 }
 
@@ -69,6 +71,7 @@ export function VaultDashboard({
   favoritesOnly,
   addHref,
   onToggleFavorite,
+  onTogglePin,
   clipboardClearSeconds,
 }: VaultDashboardProps) {
   const isDesktop = useIsDesktopUp();
@@ -77,17 +80,14 @@ export function VaultDashboard({
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const sorted = useMemo(() => {
-    const copy = [...visible];
-    if (sort === "name") {
-      copy.sort((a, b) => titleOf(a).localeCompare(titleOf(b)));
-    } else {
-      copy.sort(
-        (a, b) =>
-          (toDate(b.updatedAt)?.getTime() ?? 0) -
-          (toDate(a.updatedAt)?.getTime() ?? 0),
-      );
-    }
-    return copy;
+    return sortPinnedItems(
+      visible,
+      sort === "name"
+        ? (a, b) => titleOf(a).localeCompare(titleOf(b))
+        : (a, b) =>
+            (toDate(b.updatedAt)?.getTime() ?? 0) -
+            (toDate(a.updatedAt)?.getTime() ?? 0),
+    );
   }, [visible, sort]);
 
   // On desktop the pane always shows something sensible: the explicit pick,
@@ -135,6 +135,13 @@ export function VaultDashboard({
           >
             <Plus className="h-4 w-4" strokeWidth={2} />
             Add item
+          </Link>
+          <Link
+            href="/import"
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            <Upload className="h-4 w-4" strokeWidth={2} />
+            Import
           </Link>
           <ThemeToggle />
         </div>
@@ -213,6 +220,7 @@ export function VaultDashboard({
               selectedId={selected?.id ?? null}
               onSelect={handleSelect}
               onToggleFavorite={onToggleFavorite}
+              onTogglePin={onTogglePin}
               clipboardClearSeconds={clipboardClearSeconds}
             />
           )}
@@ -223,6 +231,7 @@ export function VaultDashboard({
             <ItemDetailPane
               item={selected}
               onToggleFavorite={onToggleFavorite}
+              onTogglePin={onTogglePin}
               clipboardClearSeconds={clipboardClearSeconds}
             />
           </aside>
@@ -240,6 +249,7 @@ export function VaultDashboard({
           <ItemDetailPane
             item={explicit}
             onToggleFavorite={onToggleFavorite}
+            onTogglePin={onTogglePin}
             clipboardClearSeconds={clipboardClearSeconds}
             className="border-0 bg-transparent p-0 shadow-none"
           />

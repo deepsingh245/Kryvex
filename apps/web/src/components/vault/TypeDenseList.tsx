@@ -13,6 +13,7 @@ import { ItemRowHeader } from "./ItemRow";
 interface TypeDenseListProps {
   items: DecryptedVaultItem[];
   onToggleFavorite: (id: string) => void;
+  onTogglePin?: ((id: string) => void) | undefined;
   clipboardClearSeconds?: number | undefined;
 }
 
@@ -128,6 +129,7 @@ function denseFields(
 export function TypeDenseList({
   items,
   onToggleFavorite,
+  onTogglePin,
   clipboardClearSeconds,
 }: TypeDenseListProps) {
   return (
@@ -145,6 +147,7 @@ export function TypeDenseList({
             <ItemRowHeader
               item={item}
               onToggleFavorite={() => onToggleFavorite(item.id)}
+              onTogglePin={() => onTogglePin?.(item.id)}
               actions="edit"
               showSubtitle={rows.length === 0}
             />

@@ -46,6 +46,7 @@ export const addressSchema = z.object({
 const itemContentBaseShape = {
   title: z.string().min(1, "Title is required."),
   tags: z.array(z.string()),
+  pinned: z.boolean().optional(),
   notes: z.string().optional(),
   customFields: z.array(customFieldSchema),
 };

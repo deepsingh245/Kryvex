@@ -9,7 +9,11 @@ import {
   View,
 } from "react-native";
 import { KRYVEX_BRAND_COLOR } from "@kryvex/ui";
-import { selectVisibleItems, type DecryptedVaultItem } from "@kryvex/vault";
+import {
+  selectVisibleItems,
+  sortPinnedItems,
+  type DecryptedVaultItem,
+} from "@kryvex/vault";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ItemTypeBadge } from "@/components/ItemTypeBadge";
 import { useVaultItems } from "@/hooks/useVaultItems";
@@ -29,7 +33,10 @@ export default function HomeScreen() {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
 
   const visible = useMemo(
-    () => selectVisibleItems({ items }, { query, tagFilter, favoritesOnly }),
+    () =>
+      sortPinnedItems(
+        selectVisibleItems({ items }, { query, tagFilter, favoritesOnly }),
+      ),
     [items, query, tagFilter, favoritesOnly],
   );
 
@@ -164,6 +171,9 @@ export default function HomeScreen() {
                       ? "Unable to decrypt"
                       : item.content.title}
                   </Text>
+                  {!item.decryptFailed && item.content.pinned && (
+                    <Text accessibilityLabel="Pinned to top">📌</Text>
+                  )}
                 </View>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => void toggleFavorite(item.id)}>

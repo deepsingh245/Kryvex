@@ -52,6 +52,7 @@ export interface CustomField {
 export interface ItemContentBase {
   title: string;
   tags: string[];
+  pinned?: boolean | undefined;
   notes?: string | undefined;
   customFields: CustomField[];
 }

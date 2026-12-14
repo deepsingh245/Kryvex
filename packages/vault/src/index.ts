@@ -33,6 +33,7 @@ export {
   initialItemCacheState,
   itemCacheReducer,
   selectVisibleItems,
+  sortPinnedItems,
 } from "./itemCacheReducer";
 export type {
   DecryptedVaultItem,

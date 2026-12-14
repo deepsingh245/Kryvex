@@ -136,6 +136,7 @@ function setup(
     createItem: vi.fn(),
     updateItem: vi.fn(),
     toggleFavorite: vi.fn(),
+    togglePin: vi.fn(),
     softDeleteItem: vi.fn(),
     isOnline: true,
     conflicts: [],

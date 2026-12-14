@@ -71,6 +71,25 @@ metadata-exposure decision must be documented and deliberate. Titles and tags
 are **not** exempted (see CRYPTOGRAPHIC_ARCHITECTURE.md §5) and live inside the
 encrypted `ItemContent`, not the envelope.
 
+`pinned?: boolean` is part of encrypted `ItemContentBase`, defaulting to false
+for old items. Clients sort pinned items first after filtering; no new
+server-visible envelope field or Firestore rule is needed. A pin edit uses the
+normal encrypted item revision and conflict path. Web exposes Pin/Unpin; mobile
+honors the synced order.
+
+## Portable backup and CSV import
+
+Web imports Chrome/Google Password Manager, Firefox, Bitwarden, and 1Password
+CSV files locally. It previews valid, unsupported, and likely duplicate rows;
+the user chooses whether to import a copy. Existing records are never
+overwritten. CSV export files contain plaintext and should be deleted after
+import. Kryvex backup files use the versioned encrypted container documented
+in `CRYPTOGRAPHIC_ARCHITECTURE.md`; they include all active item content,
+favorite/pin state, and attachments. Restore generates fresh item and
+attachment IDs and encrypts every record under the destination vault key.
+Export requires an online, fully synced vault and aborts if local revisions
+or ciphertext differ from the server snapshot.
+
 ## 2. `ItemContent` — the decrypted payload shape, per type
 
 `ItemContent` is never stored in plaintext; this is the shape produced only

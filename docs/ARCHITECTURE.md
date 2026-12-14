@@ -159,6 +159,11 @@ Onboarding → Create Master Password → Confirm → Recovery Kit → Biometric
 Settings: auto-lock, clipboard timeout, biometric unlock, devices, export, account deletion
 ```
 
+Web Vault Home also links to Import and Backup. CSV preview and `.kryvex`
+backup import/export run in the unlocked browser; Firebase receives only the
+normal encrypted item and attachment writes. Pin/Unpin is a web item action,
+with encrypted pin state displayed in pinned-first order on web and mobile.
+
 Full screen-level detail (copy, layout ASCII) lives in the build spec §22–§27;
 this doc references it rather than duplicating it, per build spec §73's
 instruction not to repeatedly re-derive answered questions.

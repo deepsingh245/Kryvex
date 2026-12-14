@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, KeyRound, Star, User } from "lucide-react";
+import { Check, Copy, KeyRound, Pin, Star, User } from "lucide-react";
 import { cn, getItemTypeIcon } from "@kryvex/ui";
 import type { DecryptedVaultItem } from "@kryvex/vault";
 import {
@@ -17,6 +17,7 @@ interface CredentialTableProps {
   selectedId: string | null;
   onSelect: (id: string) => void;
   onToggleFavorite: (id: string) => void;
+  onTogglePin?: ((id: string) => void) | undefined;
   clipboardClearSeconds?: number | undefined;
 }
 
@@ -46,6 +47,7 @@ export function CredentialTable({
   selectedId,
   onSelect,
   onToggleFavorite,
+  onTogglePin,
   clipboardClearSeconds,
 }: CredentialTableProps) {
   const { copy, copiedKey } = useCopyToClipboard(clipboardClearSeconds);
@@ -121,6 +123,25 @@ export function CredentialTable({
                 </td>
                 <td className="px-3 py-2.5">
                   <div className="flex items-center justify-end gap-0.5">
+                    {!item.decryptFailed && onTogglePin && (
+                      <button
+                        type="button"
+                        aria-label={
+                          item.content.pinned ? "Unpin" : "Pin to top"
+                        }
+                        aria-pressed={item.content.pinned === true}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onTogglePin(item.id);
+                        }}
+                        className={ACTION_BUTTON}
+                      >
+                        <Pin
+                          className="h-4 w-4"
+                          fill={item.content.pinned ? "currentColor" : "none"}
+                        />
+                      </button>
+                    )}
                     {username && (
                       <button
                         type="button"

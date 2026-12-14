@@ -1,6 +1,12 @@
 "use client";
 
-import { Plus, SlidersHorizontal, Vault as VaultIcon, X } from "lucide-react";
+import {
+  Plus,
+  SlidersHorizontal,
+  Upload,
+  Vault as VaultIcon,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -15,7 +21,7 @@ import {
   Sheet,
   Skeleton,
 } from "@kryvex/ui";
-import { selectVisibleItems } from "@kryvex/vault";
+import { selectVisibleItems, sortPinnedItems } from "@kryvex/vault";
 import { PageHero } from "@/components/layout/PageHero";
 import { VaultDashboard } from "@/components/vault/dashboard/VaultDashboard";
 import { useIsTabletUp } from "@/hooks/useMediaQuery";
@@ -92,7 +98,7 @@ const CATEGORY_HEADINGS: Record<string, string> = {
  */
 export default function Home() {
   const { settings } = useVault();
-  const { items, loading, loadError, toggleFavorite, conflicts } =
+  const { items, loading, loadError, toggleFavorite, togglePin, conflicts } =
     useVaultItems();
   const searchParams = useSearchParams();
   const favoritesOnly = searchParams.get("favorites") === "true";
@@ -114,14 +120,18 @@ export default function Home() {
       { items },
       { query, tagFilter, favoritesOnly },
     );
-    if (!typeFilter) return base;
+    if (!typeFilter) return sortPinnedItems(base);
     if (typeFilter === "files") {
-      return base.filter(
-        (item) =>
-          item.type === "image" || item.type === "pdf" || item.type === "file",
+      return sortPinnedItems(
+        base.filter(
+          (item) =>
+            item.type === "image" ||
+            item.type === "pdf" ||
+            item.type === "file",
+        ),
       );
     }
-    return base.filter((item) => item.type === typeFilter);
+    return sortPinnedItems(base.filter((item) => item.type === typeFilter));
   }, [items, query, tagFilter, favoritesOnly, typeFilter]);
 
   // Unfiltered, non-deleted items — the dashboard's summary counts.
@@ -163,6 +173,7 @@ export default function Home() {
         favoritesOnly={favoritesOnly}
         addHref={typeFilter ? `/item/new?type=${typeFilter}` : "/item/new"}
         onToggleFavorite={(id) => void toggleFavorite(id)}
+        onTogglePin={(id) => void togglePin(id)}
         clipboardClearSeconds={settings?.clipboardClearSeconds}
       />
     );
@@ -186,6 +197,17 @@ export default function Home() {
           onChange={(e) => setQuery(e.target.value)}
           containerClassName="min-w-0 flex-1"
         />
+        <Link
+          href="/import"
+          aria-label="Import items and backup"
+          className={buttonVariants({
+            variant: "secondary",
+            className: "shrink-0",
+          })}
+        >
+          <Upload className="h-4 w-4" />
+          Import
+        </Link>
         <Link
           href={typeFilter ? `/item/new?type=${typeFilter}` : "/item/new"}
           className={buttonVariants({
@@ -343,6 +365,7 @@ export default function Home() {
         <TypeDenseList
           items={visible}
           onToggleFavorite={(id) => void toggleFavorite(id)}
+          onTogglePin={(id) => void togglePin(id)}
           clipboardClearSeconds={settings?.clipboardClearSeconds}
         />
       ) : (
@@ -352,6 +375,7 @@ export default function Home() {
               key={item.id}
               item={item}
               onToggleFavorite={() => void toggleFavorite(item.id)}
+              onTogglePin={() => void togglePin(item.id)}
             />
           ))}
         </ul>

@@ -323,3 +323,24 @@ unlock was enabled, treat the device as untrusted going forward.
   fails, no plaintext returned.
 - Invalid/unknown envelope version → rejected, not best-effort parsed.
 - Argon2id determinism: same password + salt + params → same Master Key.
+
+## 12. Portable encrypted backups (web)
+
+The `.kryvex` file is a ZIP container, not ZIP encryption. `header.json`
+contains only format version 1, a fresh 16-byte random salt and Argon2id
+parameters. The backup password goes through the existing Argon2id policy;
+HKDF-SHA-256 with the distinct `kryvex-backup-v1` info string derives a
+32-byte backup key. `manifest.enc` is AES-256-GCM encrypted under that key and
+contains item content, favorites and attachment metadata. Each `files/N.bin`
+entry is separately AES-256-GCM encrypted with a fresh nonce under the same
+key. No plaintext vault key or attachment data is placed in the ZIP.
+
+Import rejects weak or excessive KDF parameters, unknown versions, unexpected
+ZIP entries, oversized files, malformed records and AEAD failures before any
+vault writes. Restore uses the existing client-side item/attachment encryption
+path with new IDs and the destination vault key. The backup password is never
+stored or sent to Firebase. Losing it makes the backup unrecoverable.
+The browser flow streams directly to disk when native file saving is available;
+the in-memory download fallback caps archives at 250 MB. Import accepts files
+up to 2 GB. Individual attachments remain capped at 50 MB and the encrypted
+manifest's plaintext at 20 MB.
