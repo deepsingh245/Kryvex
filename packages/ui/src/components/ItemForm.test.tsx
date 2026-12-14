@@ -3,6 +3,35 @@ import { describe, expect, it, vi } from "vitest";
 import { ItemForm } from "./ItemForm";
 
 describe("ItemForm", () => {
+  it("lets users record an existing password's last-changed date", () => {
+    const onSubmit = vi.fn();
+    render(
+      <ItemForm
+        type="login"
+        initialContent={{
+          type: "login",
+          title: "Account",
+          username: "alice",
+          password: "secret",
+          websites: [],
+          tags: [],
+          customFields: [],
+        }}
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+      />,
+    );
+    fireEvent.change(
+      screen.getByLabelText("Password last changed (optional)"),
+      {
+        target: { value: "2025-01-01" },
+      },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ passwordChangedOn: "2025-01-01" }),
+    );
+  });
   it("renders the base fields plus the type's fixed fields for a login item", () => {
     render(<ItemForm type="login" onSubmit={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.getByLabelText("Title")).toBeInTheDocument();

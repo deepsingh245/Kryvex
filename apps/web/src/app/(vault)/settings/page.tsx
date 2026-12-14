@@ -2,6 +2,7 @@
 
 import {
   Check,
+  Bell,
   ClipboardClock,
   EyeOff,
   Fingerprint,
@@ -125,6 +126,7 @@ export default function SettingsPage() {
   const online = useOnlineStatus();
   const autoLockId = useId();
   const clipboardId = useId();
+  const passwordReminderId = useId();
   const tabsId = useId();
   const biometricLabelId = useId();
   const [tab, setTab] = useState<SettingsTab>("general");
@@ -140,6 +142,8 @@ export default function SettingsPage() {
   const [clipboardClearSeconds, setClipboardClearSeconds] = useState(
     () => settings?.clipboardClearSeconds ?? 30,
   );
+  const [passwordChangeRemindersEnabled, setPasswordChangeRemindersEnabled] =
+    useState(() => settings?.passwordChangeRemindersEnabled ?? false);
   const [lockOnBackground, setLockOnBackground] = useState(
     () => settings?.lockOnBackground ?? true,
   );
@@ -181,6 +185,7 @@ export default function SettingsPage() {
       await updateSettings({
         autoLockMinutes,
         clipboardClearSeconds,
+        passwordChangeRemindersEnabled,
         biometricUnlockEnabled: settings?.biometricUnlockEnabled ?? false,
       });
       setSaved(true);
@@ -318,6 +323,23 @@ export default function SettingsPage() {
                 </option>
               ))}
             </Select>
+          </SettingBlock>
+
+          <SettingBlock
+            icon={Bell}
+            htmlFor={passwordReminderId}
+            title="180-day password reminders"
+          >
+            <p className="text-sm text-text-secondary">
+              Show a reminder in your unlocked vault when a saved login or email
+              password has not changed for 180 days.
+            </p>
+            <Switch
+              id={passwordReminderId}
+              checked={passwordChangeRemindersEnabled}
+              onCheckedChange={setPasswordChangeRemindersEnabled}
+              aria-label="180-day password reminders"
+            />
           </SettingBlock>
 
           <SettingBlock

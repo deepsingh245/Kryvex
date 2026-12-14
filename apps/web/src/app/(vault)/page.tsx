@@ -21,11 +21,16 @@ import {
   Sheet,
   Skeleton,
 } from "@kryvex/ui";
-import { selectVisibleItems, sortPinnedItems } from "@kryvex/vault";
+import {
+  isPasswordReminderDue,
+  selectVisibleItems,
+  sortPinnedItems,
+} from "@kryvex/vault";
 import { PageHero } from "@/components/layout/PageHero";
 import { VaultDashboard } from "@/components/vault/dashboard/VaultDashboard";
 import { useIsTabletUp } from "@/hooks/useMediaQuery";
 import { ItemCard } from "@/components/vault/ItemCard";
+import { PasswordReminderNotice } from "@/components/vault/PasswordReminderNotice";
 import { TypeDenseList } from "@/components/vault/TypeDenseList";
 import { useVaultItems } from "@/hooks/useVaultItems";
 import {
@@ -143,6 +148,13 @@ export default function Home() {
 
   // Unfiltered, non-deleted items — the dashboard's summary counts.
   const allVisible = useMemo(() => selectVisibleItems({ items }, {}), [items]);
+  const reminderItems = useMemo(
+    () =>
+      settings?.passwordChangeRemindersEnabled
+        ? allVisible.filter((item) => isPasswordReminderDue(item))
+        : [],
+    [allVisible, settings?.passwordChangeRemindersEnabled],
+  );
 
   const allTags = useMemo(() => {
     const tags = new Set<string>();
@@ -167,6 +179,7 @@ export default function Home() {
       <VaultDashboard
         heading={heading}
         allItems={allVisible}
+        reminderItems={reminderItems}
         visible={visible}
         loading={loading}
         loadError={loadError}
@@ -196,6 +209,7 @@ export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 px-4 pt-5 pb-6 sm:px-8 sm:py-8">
       <PageHero icon={VaultIcon} title={heading} subtitle={subtitle} />
+      <PasswordReminderNotice items={reminderItems} />
 
       <div className="flex items-center gap-2.5">
         <SearchInput

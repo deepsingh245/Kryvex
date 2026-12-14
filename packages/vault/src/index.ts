@@ -41,3 +41,9 @@ export type {
   ItemCacheState,
   VisibleItemsFilter,
 } from "./itemCacheReducer";
+
+export {
+  isPasswordReminderDue,
+  PASSWORD_REMINDER_DAYS,
+  withPasswordChangeDate,
+} from "./passwordReminders";

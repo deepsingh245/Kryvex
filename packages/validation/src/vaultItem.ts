@@ -53,11 +53,24 @@ const itemContentBaseShape = {
 
 export const itemContentBaseSchema = z.object(itemContentBaseShape);
 
+const passwordChangedOnSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((date) => {
+    const parsed = new Date(`${date}T00:00:00.000Z`);
+    return (
+      !Number.isNaN(parsed.getTime()) &&
+      parsed.toISOString().slice(0, 10) === date
+    );
+  }, "Enter a valid date.")
+  .optional();
+
 export const loginContentSchema = z.object({
   ...itemContentBaseShape,
   type: z.literal("login"),
   username: z.string(),
   password: z.string(),
+  passwordChangedOn: passwordChangedOnSchema,
   websites: z.array(z.string()),
   totp: z
     .object({
@@ -73,6 +86,7 @@ export const emailContentSchema = z.object({
   type: z.literal("email"),
   email: z.string(),
   password: z.string(),
+  passwordChangedOn: passwordChangedOnSchema,
 });
 
 export const secureNoteContentSchema = z.object({

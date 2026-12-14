@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Redirect } from "expo-router";
 import {
   ScrollView,
+  Switch,
   StyleSheet,
   Text,
   TextInput,
@@ -189,6 +190,19 @@ export default function SettingsScreen() {
         disabled={busy}
         onSelect={(clipboardClearSeconds) =>
           handleSetting({ clipboardClearSeconds })
+        }
+      />
+
+      <Text style={styles.label}>180-day password reminders</Text>
+      <Text style={styles.hint}>
+        Show due login and email passwords after you unlock the vault.
+      </Text>
+      <Switch
+        accessibilityLabel="180-day password reminders"
+        value={effective.passwordChangeRemindersEnabled ?? false}
+        disabled={busy}
+        onValueChange={(passwordChangeRemindersEnabled) =>
+          handleSetting({ passwordChangeRemindersEnabled })
         }
       />
 

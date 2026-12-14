@@ -20,6 +20,7 @@ import { sortPinnedItems } from "@kryvex/vault";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { useIsDesktopUp } from "@/hooks/useMediaQuery";
 import { CredentialTable } from "./CredentialTable";
+import { PasswordReminderNotice } from "@/components/vault/PasswordReminderNotice";
 import { ItemDetailPane } from "./ItemDetailPane";
 import { toDate } from "./itemMeta";
 import { TypeSummary } from "./TypeSummary";
@@ -30,6 +31,7 @@ interface VaultDashboardProps {
   heading: string;
   /** Every non-deleted item, unfiltered — drives the summary counts. */
   allItems: DecryptedVaultItem[];
+  reminderItems?: DecryptedVaultItem[];
   /** Items after search / tag / type / favorites filters. */
   visible: DecryptedVaultItem[];
   loading: boolean;
@@ -61,6 +63,7 @@ function titleOf(item: DecryptedVaultItem): string {
 export function VaultDashboard({
   heading,
   allItems,
+  reminderItems = [],
   visible,
   loading,
   loadError,
@@ -173,6 +176,7 @@ export function VaultDashboard({
         typeFilter={typeFilter}
         favoritesOnly={favoritesOnly}
       />
+      <PasswordReminderNotice items={reminderItems} />
 
       {loadError && <Alert variant="destructive">{loadError}</Alert>}
 

@@ -30,6 +30,7 @@ export interface UserProfileSettings {
    * the original always-on behavior.
    */
   lockOnBackground?: boolean | undefined;
+  passwordChangeRemindersEnabled?: boolean | undefined;
 }
 
 export interface UserProfileDocument {

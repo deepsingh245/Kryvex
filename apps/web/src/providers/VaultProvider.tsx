@@ -69,6 +69,7 @@ const DEFAULT_SETTINGS: UserProfileSettings = {
   clipboardClearSeconds: 30,
   biometricUnlockEnabled: false,
   lockOnBackground: true,
+  passwordChangeRemindersEnabled: false,
 };
 
 const MINUTES_TO_MS = 60_000;

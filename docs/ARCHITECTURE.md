@@ -166,6 +166,10 @@ with encrypted pin state displayed in pinned-first order on web and mobile.
 The dashboard credential table groups Pin, Copy username, Copy password,
 Favorite, and Delete in each row's three-dot menu. Delete uses the normal
 confirmed soft-delete flow.
+Optional 180-day reminders for saved login and email passwords are calculated
+from encrypted item content on unlocked web and mobile clients. The opt-in
+setting is stored in the profile; no server job or background notification
+processes vault contents.
 
 Full screen-level detail (copy, layout ASCII) lives in the build spec §22–§27;
 this doc references it rather than duplicating it, per build spec §73's

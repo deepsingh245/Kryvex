@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, Redirect, useRouter } from "expo-router";
 import {
   FlatList,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -10,6 +11,7 @@ import {
 } from "react-native";
 import { KRYVEX_BRAND_COLOR } from "@kryvex/ui";
 import {
+  isPasswordReminderDue,
   selectVisibleItems,
   sortPinnedItems,
   type DecryptedVaultItem,
@@ -25,7 +27,7 @@ import { useVault } from "@/providers/VaultProvider";
  * already-decrypted item list.
  */
 export default function HomeScreen() {
-  const { state, lock, signOut } = useVault();
+  const { state, settings, lock, signOut } = useVault();
   const router = useRouter();
   const { items, loading, toggleFavorite, conflicts } = useVaultItems();
   const [query, setQuery] = useState("");
@@ -38,6 +40,13 @@ export default function HomeScreen() {
         selectVisibleItems({ items }, { query, tagFilter, favoritesOnly }),
       ),
     [items, query, tagFilter, favoritesOnly],
+  );
+  const reminderItems = useMemo(
+    () =>
+      settings?.passwordChangeRemindersEnabled
+        ? items.filter((item) => isPasswordReminderDue(item))
+        : [],
+    [items, settings?.passwordChangeRemindersEnabled],
   );
 
   const allTags = useMemo(() => {
@@ -94,6 +103,28 @@ export default function HomeScreen() {
               conflicts — Review
             </Text>
           </TouchableOpacity>
+        )}
+
+        {reminderItems.length > 0 && (
+          <View style={styles.reminderBanner}>
+            <Text style={styles.reminderText}>
+              {reminderItems.length} saved{" "}
+              {reminderItems.length === 1 ? "password is" : "passwords are"} due
+              for a 180-day review.
+            </Text>
+            <ScrollView style={styles.reminderList} nestedScrollEnabled>
+              {reminderItems.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  onPress={() => router.push(`/item/${item.id}`)}
+                >
+                  <Text style={styles.reminderLink}>
+                    {item.decryptFailed ? "Credential" : item.content.title}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
         )}
 
         <TextInput
@@ -215,6 +246,21 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   conflictBannerText: { fontSize: 13, fontWeight: "600", color: "#92400e" },
+  reminderBanner: {
+    borderWidth: 1,
+    borderColor: "#fbbf24",
+    backgroundColor: "#fffbeb",
+    borderRadius: 8,
+    padding: 12,
+    gap: 6,
+  },
+  reminderText: { fontSize: 14, fontWeight: "600", color: "#92400e" },
+  reminderList: { maxHeight: 120 },
+  reminderLink: {
+    fontSize: 14,
+    color: "#1d4ed8",
+    textDecorationLine: "underline",
+  },
   search: {
     borderWidth: 1,
     borderColor: "#d1d5db",

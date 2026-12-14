@@ -24,7 +24,26 @@ describe("encrypted Kryvex backup", () => {
   };
 
   it("round trips an item, pin, favorite, and attachment", async () => {
-    const blob = (await createBackupArchive([item], password))!;
+    const blob = (await createBackupArchive(
+      [
+        item,
+        {
+          content: {
+            type: "login",
+            title: "Account",
+            username: "alice",
+            password: "secret",
+            passwordChangedOn: "2025-01-01",
+            websites: [],
+            tags: [],
+            customFields: [],
+          },
+          favorite: false,
+          attachments: [],
+        },
+      ],
+      password,
+    ))!;
     const opened = await openBackupArchive(
       new File([blob], "vault.kryvex"),
       password,
@@ -32,6 +51,9 @@ describe("encrypted Kryvex backup", () => {
     expect(opened.items[0]).toMatchObject({
       favorite: true,
       content: { title: "Private file", pinned: true },
+    });
+    expect(opened.items[1]?.content).toMatchObject({
+      passwordChangedOn: "2025-01-01",
     });
     expect(
       new TextDecoder().decode(

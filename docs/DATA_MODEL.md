@@ -129,6 +129,7 @@ interface LoginContent extends ItemContentBase {
   type: "login";
   username: string;
   password: string;
+  passwordChangedOn?: string; // YYYY-MM-DD, encrypted; 180-day reminder baseline
   websites: string[]; // supports multiple URLs for autofill matching (see AUTOFILL_ARCHITECTURE.md)
   totp?: { secret: string; issuer?: string; account?: string }; // v1.5, schema reserved now
 }
@@ -146,8 +147,15 @@ interface EmailContent extends ItemContentBase {
   type: "email";
   email: string;
   password: string;
+  passwordChangedOn?: string; // YYYY-MM-DD, encrypted
 }
 ```
+
+For login and email items, clients set `passwordChangedOn` on creation and
+whenever the saved password changes. Users may set an earlier last-changed
+date. Existing items without the field use their creation date for reminder
+calculation; editing other fields does not reset the date. This field stays
+inside encrypted item content, including Kryvex backup files.
 
 ### Secure Note
 
@@ -306,6 +314,7 @@ interface UserProfileDocument {
     clipboardClearSeconds: number;
     biometricUnlockEnabled: boolean;
     lockOnBackground?: boolean; // lock when the app/tab is hidden; absent = true
+    passwordChangeRemindersEnabled?: boolean; // absent = false
   };
 }
 ```
@@ -317,6 +326,10 @@ migration is needed. It's a plaintext preference like the rest of
 `settings` (not vault content). With it `false`, web still enforces the
 inactivity timeout by wall-clock time when the app becomes visible again,
 since phones freeze timers in hidden pages.
+
+`settings.passwordChangeRemindersEnabled` is an optional, server-visible
+preference. Missing means off. The server never sees password ages, due item
+counts, titles, or reminder content; clients calculate those only after unlock.
 
 **`protectedVaultKey` is optional** (added Phase 2, implementing this
 document for the first time): the profile document is created at signup

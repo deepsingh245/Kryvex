@@ -5,12 +5,17 @@ import Home from "./page";
 import { useVaultItems } from "@/hooks/useVaultItems";
 
 const searchParamsGet = vi.fn<(key: string) => string | null>(() => null);
+const { reminderSettings } = vi.hoisted(() => ({
+  reminderSettings: { enabled: false },
+}));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => ({ get: searchParamsGet }),
 }));
 
 vi.mock("@/providers/VaultProvider", () => ({
-  useVault: () => ({ settings: undefined }),
+  useVault: () => ({
+    settings: { passwordChangeRemindersEnabled: reminderSettings.enabled },
+  }),
 }));
 
 vi.mock("@/hooks/useVaultItems", () => ({
@@ -94,9 +99,29 @@ function emailItem(): DecryptedVaultItem {
 // (vault)/layout.test.tsx — this page no longer has that logic itself.
 describe("Home", () => {
   beforeEach(() => {
+    reminderSettings.enabled = false;
     searchParamsGet.mockReset();
     searchParamsGet.mockImplementation(() => null);
     localStorage.clear();
+  });
+
+  it("shows due passwords only when reminders are enabled", () => {
+    const oldItem = {
+      ...loginItem(),
+      createdAt: { toDate: () => new Date("2025-01-01T00:00:00Z") },
+    };
+    mockVaultItems({ items: [oldItem] });
+    const { rerender } = render(<Home />);
+    expect(screen.queryByText(/180-day review/)).not.toBeInTheDocument();
+    reminderSettings.enabled = true;
+    rerender(<Home />);
+    expect(screen.getByText(/180-day review/)).toBeInTheDocument();
+    expect(
+      screen
+        .getByText(/180-day review/)
+        .closest('[role="status"]')
+        ?.querySelector('a[href="/item/item1"]'),
+    ).toBeTruthy();
   });
 
   it("keeps the chosen layout across remounts (persisted preference)", () => {

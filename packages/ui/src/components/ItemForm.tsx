@@ -112,6 +112,11 @@ export function ItemForm({
       /Mac|iPhone|iPad/.test(navigator.platform),
   );
   const [title, setTitle] = useState(initialContent?.title ?? "");
+  const [passwordChangedOn, setPasswordChangedOn] = useState(
+    initialContent?.type === "login" || initialContent?.type === "email"
+      ? (initialContent.passwordChangedOn ?? "")
+      : "",
+  );
   // Only rendered/submitted for type === "governmentId" — the one
   // deliberate exception to every other type's "no standalone Notes
   // field" rule (see GovernmentIdContent's doc comment in @kryvex/types).
@@ -137,7 +142,14 @@ export function ItemForm({
 
   // In-memory only — drives the "Unsaved changes" hint; never persisted.
   function snapshot() {
-    return JSON.stringify([title, notes, tags, customFields, fixedFields]);
+    return JSON.stringify([
+      title,
+      notes,
+      tags,
+      customFields,
+      fixedFields,
+      passwordChangedOn,
+    ]);
   }
   const [initialSnapshot] = useState(snapshot);
 
@@ -185,6 +197,9 @@ export function ItemForm({
       customFields,
       ...(type === "governmentId" ? { notes: notes || undefined } : {}),
       ...fixedFields,
+      ...(type === "login" || type === "email"
+        ? { passwordChangedOn: passwordChangedOn || undefined }
+        : {}),
     };
 
     const parsed = itemContentSchema.safeParse(candidate);
@@ -418,6 +433,16 @@ export function ItemForm({
           renderFixedField(field),
         ),
       )}
+      {(type === "login" || type === "email") &&
+        cell(
+          "passwordChangedOn",
+          false,
+          <DateField
+            label="Password last changed (optional)"
+            value={passwordChangedOn}
+            onChange={setPasswordChangedOn}
+          />,
+        )}
     </FormSection>
   );
 

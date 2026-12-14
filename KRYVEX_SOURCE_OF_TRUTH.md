@@ -30,6 +30,9 @@ tile; see `KRYVEX_UI_README.md` §3.
 The web dashboard table groups its row actions in a three-dot menu and uses
 the existing confirmed soft-delete flow for Delete; see
 `docs/ARCHITECTURE.md` §5.
+Optional 180-day saved-password reminders are calculated only after unlock
+from encrypted login/email content. The profile stores an opt-in boolean
+(absent means off); see `docs/DATA_MODEL.md` §2 and §4.
 
 See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the system diagram,
 client lock state machine, end-to-end data flow, and monorepo rationale.
@@ -199,6 +202,13 @@ build spec §18.
 | `settings.lockOnBackground` (optional, absent = true): Settings > Security toggle for locking when the app/tab is hidden; saved immediately. When off, the inactivity timeout is still enforced by wall-clock on return | Users asked to choose; default unchanged (lock). Phones freeze timers in hidden pages, so turning it off must not mean "never auto-locks" | packages/types + validation userProfile, apps/web VaultProvider + settings |
 | Add/Edit item form has a desktop layout at lg+: two-column fields, sticky side panel with summary + Save/Cancel, Ctrl/Cmd+S. Phones/tablets keep the stacked form. One ItemForm (`layout` prop), not a second form | Desktop edit looked like a stretched phone screen; one implementation keeps validation/submit identical across layouts | packages/ui ItemForm.tsx, apps/web item/[id]/edit, item/new |
 | Mobile visual style kept calm: neutral icon tiles (no per-type colors/gradients), standard radii, no added shadows, semibold titles; layout, icons and fixes from the mobile pass retained | Feedback: the first pass looked too playful for a password manager | apps/web components, packages/ui primitives |
+
+**December 2026 reminder decision:** The optional 180-day reminder adds an
+encrypted date-only `passwordChangedOn` field to login/email content and a
+server-visible `passwordChangeRemindersEnabled` profile preference (absent is
+off). Web and mobile calculate due items only after unlock; the extension
+updates the date when it saves a changed login password. No server scheduler,
+push channel, or plaintext vault metadata is introduced.
 
 ## 13. Known limitations
 

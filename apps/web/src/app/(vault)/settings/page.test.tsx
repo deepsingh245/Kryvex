@@ -77,7 +77,23 @@ describe("SettingsPage", () => {
       autoLockMinutes: 1,
       clipboardClearSeconds: 30,
       biometricUnlockEnabled: false,
+      passwordChangeRemindersEnabled: false,
     });
+  });
+
+  it("saves the 180-day reminder opt-in", async () => {
+    const updateSettings = vi.fn().mockResolvedValue(undefined);
+    mockVault({ updateSettings });
+    render(<SettingsPage />);
+    fireEvent.click(
+      screen.getByRole("switch", { name: "180-day password reminders" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() =>
+      expect(updateSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ passwordChangeRemindersEnabled: true }),
+      ),
+    );
   });
 
   it("confirms Log Out before calling the shared signOut", async () => {
