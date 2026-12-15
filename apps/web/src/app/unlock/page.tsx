@@ -74,7 +74,12 @@ export default function UnlockPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
+    if (!masterPassword.trim()) {
+      setError("Enter your master password.");
+      return;
+    }
     setSubmitting(true);
     setProgress(null);
     try {

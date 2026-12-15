@@ -41,6 +41,24 @@ function baseVault(overrides: Partial<ReturnType<typeof useVault>> = {}) {
 }
 
 describe("UnlockPage", () => {
+  it("does not call unlock for an empty password", () => {
+    const unlock = vi.fn();
+    mockedUseVault.mockReturnValue(baseVault({ unlock }));
+    render(<UnlockPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter your master password.",
+    );
+    expect(unlock).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Master password"), {
+      target: { value: "   " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
+    expect(unlock).not.toHaveBeenCalled();
+  });
+
   it("shows the Unlock Your Vault heading and who is signed in", () => {
     mockedUseVault.mockReturnValue(baseVault());
     render(<UnlockPage />);

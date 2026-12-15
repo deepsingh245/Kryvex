@@ -178,6 +178,29 @@ pnpm test:security                                                  # `firebase 
 `firebase/storage.rules` are the real, deployable rules (transcribed from
 `docs/FIREBASE_SECURITY.md` §2–3).
 
+### Manual demo vault
+
+Run `npm run emulator` from the repo root. It builds Functions, starts the
+local `demo-kryvex` Auth/Firestore/Storage/Functions emulators, and creates one
+encrypted sample of every vault item type on first launch. Five small fake
+attachments cover image, PDF, file, and both sides of a government ID. The
+emulator snapshot is kept in ignored `.local-emulator/data` and imported on
+the next launch. Stop the command with Ctrl+C and let its export finish. On
+Windows, `npm run emulator:save` explicitly saves your latest local edits
+before stopping if the terminal ends before Firebase completes its export.
+
+In another terminal, run `npm run dev:emulator` for the web app. It loads
+`apps/web/.env.emulator` into the child process, overriding any real-project
+values in `.env.local` without editing that file. Stop any other `next dev`
+server for this repo first. Sign in with `demo@kryvex.test` and the local-only
+master password `KryvexDemo2026!`.
+
+With the emulators running, `npm run emulator:reset` deletes only the demo
+account, its items, and encrypted attachment blobs, then recreates the sample
+vault and saves the snapshot. Other emulator accounts remain. These scripts
+refuse to reset a non-`demo-kryvex` project; the credentials and sample data
+must never be used for a real account.
+
 `packages/firebase`'s `resolveFirebaseEmulatorConfig()` is a pure function
 that decides _whether/where_ a client should point at the emulator, given
 already-resolved env values — it does not itself call `initializeApp`/

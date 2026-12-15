@@ -121,9 +121,12 @@ export default function Home() {
     ...sidebarLayout.links,
     ...sidebarLayout.groups.flatMap((group) => group.links),
   ].find((link) => link.id === viewId);
+  const requestedType = searchParams.get("type");
   const typeFilter =
-    searchParams.get("type") ??
-    (savedLink?.kind === "category" ? savedLink.value : null);
+    requestedType === "all"
+      ? null
+      : (requestedType ??
+        (savedLink?.kind === "category" ? savedLink.value : null));
   const savedTag = savedLink?.kind === "tag" ? savedLink.value : undefined;
 
   const isTabletUp = useIsTabletUp();
@@ -149,10 +152,18 @@ export default function Home() {
       { items },
       { query, tagFilter, favoritesOnly },
     );
-    if (!typeFilter) return sortPinnedItems(base);
+    const scoped =
+      savedLink?.kind === "category"
+        ? base.filter((item) =>
+            savedLink.value === "files"
+              ? ["image", "pdf", "file"].includes(item.type)
+              : item.type === savedLink.value,
+          )
+        : base;
+    if (!typeFilter) return sortPinnedItems(scoped);
     if (typeFilter === "files") {
       return sortPinnedItems(
-        base.filter(
+        scoped.filter(
           (item) =>
             item.type === "image" ||
             item.type === "pdf" ||
@@ -160,7 +171,7 @@ export default function Home() {
         ),
       );
     }
-    return sortPinnedItems(base.filter((item) => item.type === typeFilter));
+    return sortPinnedItems(scoped.filter((item) => item.type === typeFilter));
   }, [
     items,
     query,
@@ -169,10 +180,34 @@ export default function Home() {
     typeFilter,
     viewId,
     sidebarLoading,
+    savedLink,
   ]);
 
   // Unfiltered, non-deleted items — the dashboard's summary counts.
   const allVisible = useMemo(() => selectVisibleItems({ items }, {}), [items]);
+  const contextItems = useMemo(() => {
+    if (savedLink?.kind === "tag") {
+      return allVisible.filter(
+        (item) =>
+          !item.decryptFailed && item.content.tags.includes(savedLink.value),
+      );
+    }
+    if (savedLink?.kind === "category") {
+      return allVisible.filter((item) =>
+        savedLink.value === "files"
+          ? ["image", "pdf", "file"].includes(item.type)
+          : item.type === savedLink.value,
+      );
+    }
+    if (typeFilter && !favoritesOnly && !viewId) {
+      return allVisible.filter((item) =>
+        typeFilter === "files"
+          ? ["image", "pdf", "file"].includes(item.type)
+          : item.type === typeFilter,
+      );
+    }
+    return allVisible;
+  }, [allVisible, savedLink, typeFilter, favoritesOnly, viewId]);
   const reminderItems = useMemo(
     () =>
       settings?.passwordChangeRemindersEnabled
@@ -183,13 +218,13 @@ export default function Home() {
 
   const allTags = useMemo(() => {
     const tags = new Set<string>();
-    for (const item of items) {
+    for (const item of contextItems) {
       if (!item.decryptFailed) {
         for (const tag of item.content.tags) tags.add(tag);
       }
     }
     return Array.from(tags).sort();
-  }, [items]);
+  }, [contextItems]);
 
   const heading =
     tagFilter && !typeFilter && !favoritesOnly
@@ -207,6 +242,12 @@ export default function Home() {
       <VaultDashboard
         heading={heading}
         allItems={allVisible}
+        summaryItems={savedLink ? contextItems : allVisible}
+        viewId={viewId}
+        categoryType={
+          savedLink?.kind === "category" ? savedLink.value : typeFilter
+        }
+        showSummaryTypes={!favoritesOnly}
         reminderItems={reminderItems}
         visible={visible}
         loading={loading || (Boolean(viewId) && sidebarLoading)}

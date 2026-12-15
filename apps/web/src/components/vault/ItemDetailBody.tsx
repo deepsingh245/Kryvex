@@ -27,6 +27,7 @@ import {
   iconButtonClasses,
   ITEM_TYPE_FIELD_CONFIG,
   SecretField,
+  cn,
 } from "@kryvex/ui";
 import type { DecryptedVaultItem } from "@kryvex/vault";
 import { useAttachment } from "@/hooks/useAttachment";
@@ -179,9 +180,11 @@ function AttachmentSection({
 export function ItemDetailBody({
   item,
   clipboardClearSeconds,
+  wide = false,
 }: {
   item: DecryptedVaultItem;
   clipboardClearSeconds?: number | undefined;
+  wide?: boolean | undefined;
 }) {
   if (item.decryptFailed) {
     return (
@@ -193,9 +196,14 @@ export function ItemDetailBody({
   }
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div
+      className={cn(
+        "flex flex-col gap-2.5",
+        wide && "lg:grid lg:grid-cols-2 lg:items-start lg:gap-3",
+      )}
+    >
       {item.content.tags.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        <div className={cn("flex flex-wrap gap-2", wide && "lg:col-span-2")}>
           {item.content.tags.map((tag) => (
             <Badge key={tag} variant="neutral">
               {tag}
@@ -211,7 +219,7 @@ export function ItemDetailBody({
       )}
 
       {item.content.type === "governmentId" && (
-        <div className="flex flex-col gap-4">
+        <div className={cn("flex flex-col gap-4", wide && "lg:col-span-2")}>
           <AttachmentSection
             label="Front"
             attachmentId={item.content.frontAttachmentId}

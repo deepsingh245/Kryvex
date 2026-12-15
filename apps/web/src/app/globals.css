@@ -7,6 +7,28 @@
  * generated for them. Forcing the real source in explicitly fixes it. */
 @source "../../../../packages/ui/src";
 
+.vault-chip-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.vault-chip-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.vault-chip-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.vault-chip-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
+.vault-chip-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
 /* `dark:` must follow the app's theme, not just the OS: an explicit
  * data-theme wins; with none set ("System"), the OS preference decides. */
 @custom-variant dark {

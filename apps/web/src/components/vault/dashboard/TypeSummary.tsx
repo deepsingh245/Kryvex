@@ -6,10 +6,13 @@ import type { DecryptedVaultItem } from "@kryvex/vault";
 import { Files, Layers, Star } from "lucide-react";
 
 interface TypeSummaryProps {
-  /** Every non-deleted item (unfiltered) — counts reflect the whole vault. */
+  /** Items in the active sidebar context before search and chip filters. */
   items: DecryptedVaultItem[];
   typeFilter: string | null;
   favoritesOnly: boolean;
+  viewId?: string | null | undefined;
+  categoryType?: string | null | undefined;
+  showTypes?: boolean | undefined;
 }
 
 const ATTACHMENT_TYPES = new Set(["image", "pdf", "file"]);
@@ -57,6 +60,9 @@ export function TypeSummary({
   items,
   typeFilter,
   favoritesOnly,
+  viewId,
+  categoryType,
+  showTypes = true,
 }: TypeSummaryProps) {
   const counts = new Map<string, number>();
   let files = 0;
@@ -70,29 +76,46 @@ export function TypeSummary({
     counts.set(item.type, (counts.get(item.type) ?? 0) + 1);
   }
 
+  const context = viewId ? `view=${encodeURIComponent(viewId)}` : "";
+  const href = (filter?: string) =>
+    `/${context || filter ? `?${[context, filter].filter(Boolean).join("&")}` : ""}`;
+  const shownTypes = !showTypes
+    ? []
+    : categoryType
+      ? Array.from(counts.entries()).filter(([type]) => type === categoryType)
+      : Array.from(counts.entries());
+  const showFiles =
+    showTypes && files > 0 && (!categoryType || categoryType === "files");
+
   return (
     <nav
       aria-label="Filter by item type"
-      className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+      className="vault-chip-scroll -mx-1 flex gap-2 overflow-x-auto px-1 pb-2"
     >
       <Chip
-        href="/"
+        href={href(categoryType && viewId ? "type=all" : undefined)}
         active={!typeFilter && !favoritesOnly}
         count={items.length}
       >
         <Layers className="h-4 w-4" strokeWidth={1.75} />
         All
       </Chip>
-      <Chip href="/?favorites=true" active={favoritesOnly} count={favorites}>
+      <Chip
+        href={href(
+          `${categoryType && viewId ? "type=all&" : ""}favorites=true`,
+        )}
+        active={favoritesOnly}
+        count={favorites}
+      >
         <Star className="h-4 w-4" strokeWidth={1.75} />
         Favorites
       </Chip>
-      {Array.from(counts.entries()).map(([type, count]) => {
+      {shownTypes.map(([type, count]) => {
         const Icon = getItemTypeIcon(type as DecryptedVaultItem["type"]);
         return (
           <Chip
             key={type}
-            href={`/?type=${type}`}
+            href={href(`type=${type}`)}
             active={typeFilter === type}
             count={count}
           >
@@ -101,8 +124,12 @@ export function TypeSummary({
           </Chip>
         );
       })}
-      {files > 0 && (
-        <Chip href="/?type=files" active={typeFilter === "files"} count={files}>
+      {showFiles && (
+        <Chip
+          href={href("type=files")}
+          active={typeFilter === "files"}
+          count={files}
+        >
           <Files className="h-4 w-4" strokeWidth={1.75} />
           Files
         </Chip>

@@ -32,6 +32,10 @@ interface VaultDashboardProps {
   heading: string;
   /** Every non-deleted item, unfiltered — drives the summary counts. */
   allItems: DecryptedVaultItem[];
+  summaryItems?: DecryptedVaultItem[];
+  viewId?: string | null;
+  categoryType?: string | null;
+  showSummaryTypes?: boolean;
   reminderItems?: DecryptedVaultItem[];
   /** Items after search / tag / type / favorites filters. */
   visible: DecryptedVaultItem[];
@@ -64,6 +68,10 @@ function titleOf(item: DecryptedVaultItem): string {
 export function VaultDashboard({
   heading,
   allItems,
+  summaryItems,
+  viewId,
+  categoryType,
+  showSummaryTypes,
   reminderItems = [],
   visible,
   loading,
@@ -152,9 +160,12 @@ export function VaultDashboard({
       </div>
 
       <TypeSummary
-        items={allItems}
+        items={summaryItems ?? allItems}
         typeFilter={typeFilter}
         favoritesOnly={favoritesOnly}
+        viewId={viewId}
+        categoryType={categoryType}
+        showTypes={showSummaryTypes}
       />
       <PasswordReminderNotice items={reminderItems} />
 

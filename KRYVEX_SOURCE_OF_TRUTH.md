@@ -24,6 +24,8 @@ the master prompt this project was scoped from).
 
 ## 2. Architecture
 
+Unlock and recovery email forms validate required input locally before invoking vault or Firebase operations on web and mobile.
+
 The transparent brand mark is shared by web, mobile, and extension. Dark
 surfaces brighten or tint its navy facets for visibility without a backing
 tile; see `KRYVEX_UI_README.md` §3.
@@ -43,6 +45,14 @@ rails and compact phone navigation.
 Web item forms suggest existing decrypted vault tags, and date fields use a
 themed calendar with typed ISO dates. The dashboard detail pane omits the pin
 button; pinning remains in item action menus.
+Dashboard filter chips and tag suggestions reflect the active sidebar context;
+tag-view chips retain the tag filter, and the chip scroller uses theme colors.
+The web item detail route uses a wide content panel with a metadata/action rail
+on desktop and a single column on smaller screens.
+The root emulator scripts seed a local-only encrypted demo account with one
+sample of every item type, persist its snapshot, and reset only that account;
+the web demo launch uses a separate emulator environment file. See
+`docs/DEVELOPMENT.md` §4.
 Profile name and contact phone are encrypted under the VEK; verified email
 changes use Firebase Auth. Master-password changes stage a new wrapped VEK
 and KDF salt before changing the derived Auth secret; the credential epoch

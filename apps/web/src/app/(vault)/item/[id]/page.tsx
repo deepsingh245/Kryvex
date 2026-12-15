@@ -64,7 +64,7 @@ export default function ItemDetailPage() {
   const updated = formatItemDate(item.updatedAt);
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 pt-5 pb-6 sm:px-8 sm:py-8">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 pt-5 pb-6 sm:px-8 sm:py-8 lg:px-10">
       <div className="flex items-center justify-between gap-3">
         <BackLink href="/" label="Back to vault" />
         {!item.decryptFailed && (
@@ -78,80 +78,84 @@ export default function ItemDetailPage() {
         )}
       </div>
 
-      <div className="flex items-center gap-3">
-        <ItemTile item={item} size="lg" />
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-semibold text-foreground">
-            {item.decryptFailed ? "Unable to decrypt" : item.content.title}
-          </h1>
-          <div className="mt-1">
-            <ItemTypeBadge type={item.type} />
-          </div>
-        </div>
-        <FavoriteButton
-          size="md"
-          favorite={item.favorite}
-          onToggle={() => void toggleFavorite(item.id)}
-        />
-        {!item.decryptFailed && (
-          <Button
-            variant="ghost"
-            onClick={() => void togglePin(item.id)}
-            aria-label={item.content.pinned ? "Unpin" : "Pin to top"}
-          >
-            <Pin
-              className="h-4 w-4"
-              fill={item.content.pinned ? "currentColor" : "none"}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_240px] lg:items-start xl:grid-cols-[minmax(0,1fr)_280px]">
+        <section className="min-w-0 space-y-5 lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:p-6 lg:shadow-sm">
+          <div className="flex items-center gap-3">
+            <ItemTile item={item} size="lg" />
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-xl font-semibold text-foreground lg:text-2xl">
+                {item.decryptFailed ? "Unable to decrypt" : item.content.title}
+              </h1>
+              <div className="mt-1">
+                <ItemTypeBadge type={item.type} />
+              </div>
+            </div>
+            <FavoriteButton
+              size="md"
+              favorite={item.favorite}
+              onToggle={() => void toggleFavorite(item.id)}
             />
-          </Button>
-        )}
-      </div>
+            {!item.decryptFailed && (
+              <Button
+                variant="ghost"
+                onClick={() => void togglePin(item.id)}
+                aria-label={item.content.pinned ? "Unpin" : "Pin to top"}
+              >
+                <Pin
+                  className="h-4 w-4"
+                  fill={item.content.pinned ? "currentColor" : "none"}
+                />
+              </Button>
+            )}
+          </div>
+          <ItemDetailBody
+            item={item}
+            clipboardClearSeconds={settings?.clipboardClearSeconds}
+            wide
+          />
+        </section>
 
-      <ItemDetailBody
-        item={item}
-        clipboardClearSeconds={settings?.clipboardClearSeconds}
-      />
-
-      {(created || updated) && (
-        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5 border-t border-border pt-4 text-sm">
-          {created && (
-            <>
-              <dt className="flex items-center gap-2 text-text-secondary">
-                <Calendar className="h-4 w-4" strokeWidth={1.75} />
-                Created
-              </dt>
-              <dd className="text-foreground">{created}</dd>
-            </>
+        <aside className="flex flex-col gap-4 lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:p-5 lg:shadow-sm">
+          {(created || updated) && (
+            <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5 border-t border-border pt-4 text-sm lg:grid-cols-1 lg:gap-y-1 lg:border-0 lg:pt-0">
+              {created && (
+                <>
+                  <dt className="flex items-center gap-2 text-text-secondary">
+                    <Calendar className="h-4 w-4" strokeWidth={1.75} />
+                    Created
+                  </dt>
+                  <dd className="text-foreground">{created}</dd>
+                </>
+              )}
+              {updated && (
+                <>
+                  <dt className="flex items-center gap-2 text-text-secondary">
+                    <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
+                    Updated
+                  </dt>
+                  <dd className="text-foreground">{updated}</dd>
+                </>
+              )}
+            </dl>
           )}
-          {updated && (
-            <>
-              <dt className="flex items-center gap-2 text-text-secondary">
-                <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
-                Updated
-              </dt>
-              <dd className="text-foreground">{updated}</dd>
-            </>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
           )}
-        </dl>
-      )}
-
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-
-      <div className="border-t border-border pt-4">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="border-destructive/50 text-destructive hover:border-destructive hover:bg-destructive/10"
-          onClick={() => setConfirmOpen(true)}
-        >
-          <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-          Delete
-        </Button>
+          <div className="border-t border-border pt-4">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="border-destructive/50 text-destructive hover:border-destructive hover:bg-destructive/10"
+              onClick={() => setConfirmOpen(true)}
+            >
+              <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+              Delete
+            </Button>
+          </div>
+        </aside>
       </div>
 
       <Dialog

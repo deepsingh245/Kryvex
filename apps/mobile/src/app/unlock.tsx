@@ -44,7 +44,12 @@ export default function UnlockScreen() {
   if (state.status === "SIGNED_OUT") return <Redirect href="/sign-in" />;
 
   async function handleSubmit() {
+    if (submitting) return;
     setError(null);
+    if (!masterPassword.trim()) {
+      setError("Enter your master password.");
+      return;
+    }
     setSubmitting(true);
     try {
       await unlock(masterPassword);
