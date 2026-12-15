@@ -2,6 +2,7 @@ export {
   DEFAULT_KDF_PARAMS,
   deriveAuthAndStretchedKey,
   deriveBiometricWrapKey,
+  deriveBackupKey,
   deriveKdfMaterial,
   generateKdfSalt,
 } from "./kdf";

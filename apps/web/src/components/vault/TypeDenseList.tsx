@@ -1,26 +1,25 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
 import type { ItemContent } from "@kryvex/types";
 import type { DecryptedVaultItem } from "@kryvex/vault";
 import {
   CopyableTextField,
   ITEM_TYPE_FIELD_CONFIG,
-  ITEM_TYPE_LABELS,
   SecretField,
 } from "@kryvex/ui";
-import { ItemCard } from "./ItemCard";
+import { ItemRowHeader } from "./ItemRow";
 
 interface TypeDenseListProps {
   items: DecryptedVaultItem[];
   onToggleFavorite: (id: string) => void;
+  onTogglePin?: ((id: string) => void) | undefined;
   clipboardClearSeconds?: number | undefined;
 }
 
 // Attachment types have nothing copyable inline (the payload is a file), so
-// they always fall back to the normal ItemCard row — per product decision the
-// dense view covers every category except images/PDFs/files.
+// their card shows just the header (title, Favorite, Edit) — per product
+// decision the dense view covers every category except images/PDFs/files.
 const ATTACHMENT_TYPES = new Set<string>(["image", "pdf", "file"]);
 
 /**
@@ -123,55 +122,40 @@ function denseFields(
  * Compact list view for any category — every item's key fields shown inline
  * with Copy/Reveal buttons, so the user doesn't have to click into each item
  * to find one. Replaces the old Login/Email-only dense lists; see
- * (vault)/page.tsx's view toggle. Items that failed to decrypt, attachment
- * items (image/pdf/file), and items with nothing to inline fall back to the
- * normal ItemCard row instead of being silently dropped.
+ * (vault)/page.tsx's view toggle. Every card has a direct Edit button;
+ * items that failed to decrypt, attachments (image/pdf/file) and items with
+ * nothing to inline show the header only rather than being dropped.
  */
 export function TypeDenseList({
   items,
   onToggleFavorite,
+  onTogglePin,
   clipboardClearSeconds,
 }: TypeDenseListProps) {
   return (
     <ul className="flex flex-col gap-2">
       {items.map((item) => {
-        if (item.decryptFailed || ATTACHMENT_TYPES.has(item.type)) {
-          return (
-            <ItemCard
-              key={item.id}
-              item={item}
-              onToggleFavorite={() => onToggleFavorite(item.id)}
-            />
-          );
-        }
-        const { content } = item;
-        const rows = denseFields(content, clipboardClearSeconds);
-        if (rows.length === 0) {
-          return (
-            <ItemCard
-              key={item.id}
-              item={item}
-              onToggleFavorite={() => onToggleFavorite(item.id)}
-            />
-          );
-        }
+        const rows =
+          item.decryptFailed || ATTACHMENT_TYPES.has(item.type)
+            ? []
+            : denseFields(item.content, clipboardClearSeconds);
         return (
           <li
             key={item.id}
-            className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3"
+            className="flex flex-col gap-3 rounded-lg border border-border bg-card px-3 py-2.5"
           >
-            <div className="flex items-baseline justify-between gap-2">
-              <Link
-                href={`/item/${item.id}`}
-                className="truncate text-xs font-medium text-text-secondary hover:text-foreground"
-              >
-                {content.title}
-              </Link>
-              <span className="shrink-0 text-[11px] font-medium uppercase tracking-wide text-text-muted">
-                {ITEM_TYPE_LABELS[content.type]}
-              </span>
-            </div>
-            {rows}
+            <ItemRowHeader
+              item={item}
+              onToggleFavorite={() => onToggleFavorite(item.id)}
+              onTogglePin={() => onTogglePin?.(item.id)}
+              actions="edit"
+              showSubtitle={rows.length === 0}
+            />
+            {rows.length > 0 && (
+              <div className="flex flex-col gap-2 border-t border-border pt-3 pb-0.5">
+                {rows}
+              </div>
+            )}
           </li>
         );
       })}

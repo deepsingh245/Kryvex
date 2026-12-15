@@ -3,6 +3,7 @@ import {
   DEFAULT_KDF_PARAMS,
   deriveAuthAndStretchedKey,
   deriveBiometricWrapKey,
+  deriveBackupKey,
   deriveKdfMaterial,
   generateKdfSalt,
 } from "./kdf";
@@ -81,6 +82,27 @@ describe("deriveKdfMaterial", () => {
       FAST_PARAMS,
     );
     expect(masterKey.length).toBe(32);
+  });
+});
+
+describe("deriveBackupKey", () => {
+  it("uses a distinct key domain from account authentication", async () => {
+    const salt = generateKdfSalt();
+    const password = "correct horse battery staple";
+    const backupKey = await deriveBackupKey(password, salt);
+    const { masterKey } = await deriveKdfMaterial(
+      password,
+      salt,
+      DEFAULT_KDF_PARAMS,
+    );
+    const accountKeys = deriveAuthAndStretchedKey(masterKey);
+    expect(backupKey).not.toEqual(accountKeys.stretchedMasterKey);
+  }, 30_000);
+
+  it("rejects weak parameters in an imported backup", async () => {
+    await expect(
+      deriveBackupKey("password", generateKdfSalt(), FAST_PARAMS),
+    ).rejects.toThrow("Unsupported backup KDF parameters");
   });
 });
 

@@ -25,11 +25,16 @@ export { initializeKryvexFirebaseNative } from "./appNative";
 
 export {
   confirmVaultRecovery,
+  isWrongAuthSecretError,
   observeAuthState,
+  reauthenticateWithAuthSecret,
+  reloadAuthenticatedUser,
+  requestVerifiedEmailChange,
   sendVaultRecoveryEmail,
   signInWithAuthSecret,
   signOutKryvex,
   signUpWithAuthSecret,
+  updateAuthSecret,
   verifyRecoveryCode,
 } from "./auth";
 
@@ -42,6 +47,12 @@ export {
 export {
   createUserProfileDocument,
   fetchUserProfileDocument,
+  finishCredentialChange,
+  saveEncryptedSidebarLayout,
+  saveEncryptedPersonalDetails,
+  SidebarLayoutConflictError,
+  stageCredentialChange,
+  subscribeUserProfileDocument,
   updateUserProfileDocument,
 } from "./userProfile";
 

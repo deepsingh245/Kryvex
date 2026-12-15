@@ -1,7 +1,7 @@
 "use client";
 
 import { Monitor, Moon, Sun } from "lucide-react";
-import { cn } from "@kryvex/ui";
+import { cn, SegmentedControl } from "@kryvex/ui";
 import {
   getNextTheme,
   THEME_CONFIG,
@@ -50,43 +50,28 @@ export function PageThemeToggle({ className }: { className?: string }) {
   return (
     <ThemeToggle
       className={cn(
-        "absolute right-5 top-5 z-30 sm:right-8 lg:right-6 lg:top-8 xl:right-7",
+        "absolute top-[max(1.25rem,var(--safe-top))] right-[max(1.25rem,var(--safe-right))] z-30 sm:right-8 lg:right-6 lg:top-8 xl:right-7",
         className,
       )}
     />
   );
 }
 
+const THEME_SEGMENTS = THEME_CONFIG.options.map(({ value, label }) => ({
+  value,
+  label,
+  icon: THEME_ICONS[value],
+}));
+
 /** Three-way selector (light / dark / system) for settings. */
 export function ThemeSelector() {
   const { preference, setPreference } = useTheme();
   return (
-    <div
-      role="radiogroup"
+    <SegmentedControl
       aria-label="Theme"
-      className="inline-flex gap-1 rounded-md border border-border p-0.5"
-    >
-      {THEME_CONFIG.options.map(({ value, label }) => {
-        const Icon = THEME_ICONS[value];
-        return (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={preference === value}
-            onClick={() => setPreference(value)}
-            className={cn(
-              "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-              preference === value
-                ? "bg-primary text-primary-foreground"
-                : "text-text-secondary hover:text-foreground",
-            )}
-          >
-            <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
-            {label}
-          </button>
-        );
-      })}
-    </div>
+      value={preference}
+      onChange={setPreference}
+      options={THEME_SEGMENTS}
+    />
   );
 }

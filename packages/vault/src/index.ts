@@ -1,5 +1,6 @@
 export {
   initialLockState,
+  initializingLockState,
   isAuthenticated,
   isUnlocked,
   lockStateReducer,
@@ -32,6 +33,7 @@ export {
   initialItemCacheState,
   itemCacheReducer,
   selectVisibleItems,
+  sortPinnedItems,
 } from "./itemCacheReducer";
 export type {
   DecryptedVaultItem,
@@ -39,3 +41,18 @@ export type {
   ItemCacheState,
   VisibleItemsFilter,
 } from "./itemCacheReducer";
+
+export {
+  isPasswordReminderDue,
+  PASSWORD_REMINDER_DAYS,
+  withPasswordChangeDate,
+} from "./passwordReminders";
+
+export {
+  SIDEBAR_CATEGORIES,
+  defaultSidebarLayout,
+  decryptSidebarLayout,
+  encryptSidebarLayout,
+  sidebarLayoutSchema,
+} from "./sidebarLayout";
+export type { SidebarLayout, SidebarLink } from "./sidebarLayout";

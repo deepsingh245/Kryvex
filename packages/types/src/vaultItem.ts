@@ -52,6 +52,7 @@ export interface CustomField {
 export interface ItemContentBase {
   title: string;
   tags: string[];
+  pinned?: boolean | undefined;
   notes?: string | undefined;
   customFields: CustomField[];
 }
@@ -72,6 +73,8 @@ export interface LoginContent extends ItemContentBase {
   type: "login";
   username: string;
   password: string;
+  /** Date-only, encrypted with the item; used for optional review reminders. */
+  passwordChangedOn?: string | undefined;
   // supports multiple URLs for autofill matching (see docs/AUTOFILL_ARCHITECTURE.md)
   websites: string[];
   // v1.5, schema reserved now
@@ -88,6 +91,7 @@ export interface EmailContent extends ItemContentBase {
   type: "email";
   email: string;
   password: string;
+  passwordChangedOn?: string | undefined;
 }
 
 export interface SecureNoteContent extends ItemContentBase {

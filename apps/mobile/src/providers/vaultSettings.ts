@@ -5,6 +5,7 @@ export const DEFAULT_SETTINGS: UserProfileSettings = {
   autoLockMinutes: 5,
   clipboardClearSeconds: 30,
   biometricUnlockEnabled: false,
+  passwordChangeRemindersEnabled: false,
 };
 
 // Kept apart from VaultContext so leaf components (SecretField) can read

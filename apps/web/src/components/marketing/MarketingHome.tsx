@@ -26,6 +26,7 @@ import {
 import { buttonVariants, cn } from "@kryvex/ui";
 import { Logo } from "@/components/brand/Logo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { MarketingAuthActions } from "./MarketingAuthActions";
 
 const BEFORE_ITEMS = [
   ["Browser passwords", "Saved in different places", KeyRound],
@@ -90,14 +91,14 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
 
 function MarketingHeader() {
   return (
-    <header className="sticky top-0 z-20 border-b border-border/70 bg-background/90 backdrop-blur">
-      <div className="mx-auto flex h-18 w-full max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-12">
+    <header className="sticky top-0 z-20 border-b border-border/70 bg-background/90 pt-(--safe-top) backdrop-blur">
+      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-2 px-4 sm:h-18 sm:px-8 lg:px-12">
         <Link
           href="/welcome"
           aria-label="Kryvex home"
-          className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-          <Logo markSize={30} />
+          <Logo markSize={30} wordmarkClassName="hidden min-[400px]:inline" />
         </Link>
 
         <nav
@@ -128,22 +129,7 @@ function MarketingHeader() {
         </nav>
 
         <div className="flex items-center gap-1 sm:gap-3">
-          <Link
-            href="/sign-in"
-            className="hidden rounded-md px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
-          >
-            Sign in
-          </Link>
-          <Link
-            href="/sign-up"
-            className={buttonVariants({
-              variant: "primary",
-              size: "sm",
-              className: "whitespace-nowrap",
-            })}
-          >
-            Create a free vault
-          </Link>
+          <MarketingAuthActions />
           <ThemeToggle />
         </div>
       </div>
@@ -230,12 +216,21 @@ export function MarketingHome() {
             <div className="relative min-w-0">
               <Image
                 src="/marketing/kryvex-vault-hero.png"
-                alt="Kryvex vault showing searchable credentials and a masked password"
+                alt="Current Kryvex desktop vault with items, filters, and a masked API key"
                 width={1536}
-                height={1024}
+                height={960}
                 priority
                 sizes="(max-width: 1024px) 100vw, 58vw"
-                className="h-auto w-full rounded-3xl border border-border object-cover object-center shadow-lg"
+                className="h-auto w-full rounded-3xl border border-border shadow-lg dark:hidden"
+              />
+              <Image
+                src="/marketing/kryvex-vault-hero-dark.png"
+                alt="Current Kryvex desktop vault in dark mode"
+                width={1536}
+                height={960}
+                priority
+                sizes="(max-width: 1024px) 100vw, 58vw"
+                className="hidden h-auto w-full rounded-3xl border border-border shadow-lg dark:block"
               />
             </div>
           </div>
@@ -367,14 +362,26 @@ export function MarketingHome() {
                   Use the web vault today. Native mobile apps are in progress,
                   built on the same encrypted data model.
                 </p>
-                <Image
-                  src="/marketing/kryvex-cross-device.png"
-                  alt="Kryvex vault adapted for desktop, tablet and phone"
-                  width={1536}
-                  height={1024}
-                  sizes="(max-width: 1024px) 100vw, 33vw"
-                  className="mt-6 h-auto w-full rounded-2xl border border-border object-cover shadow-sm"
-                />
+                <div className="mt-6 flex h-80 items-start justify-center overflow-hidden rounded-2xl border border-border bg-surface-2 pt-5 shadow-sm">
+                  <div className="w-44 overflow-hidden rounded-t-2xl border-x border-t border-border-strong shadow-lg">
+                    <Image
+                      src="/marketing/kryvex-vault-mobile.png"
+                      alt="Current Kryvex vault on a phone"
+                      width={390}
+                      height={844}
+                      sizes="176px"
+                      className="h-auto w-full dark:hidden"
+                    />
+                    <Image
+                      src="/marketing/kryvex-vault-mobile-dark.png"
+                      alt="Current Kryvex vault on a phone in dark mode"
+                      width={390}
+                      height={844}
+                      sizes="176px"
+                      className="hidden h-auto w-full dark:block"
+                    />
+                  </div>
+                </div>
               </article>
             </div>
           </div>

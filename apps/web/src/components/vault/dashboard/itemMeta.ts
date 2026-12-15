@@ -71,3 +71,11 @@ export function formatUpdated(
   if (days < 30) return `${days}d ago`;
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
+
+const MEDIUM_DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
+/** "Nov 23, 2026" — null when the timestamp is unavailable. */
+export function formatItemDate(value: unknown): string | null {
+  const date = toDate(value);
+  return date ? MEDIUM_DATE.format(date) : null;
+}

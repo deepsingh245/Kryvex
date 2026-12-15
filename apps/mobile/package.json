@@ -10,7 +10,7 @@
     "web": "expo start --web",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest --runInBand --forceExit --testTimeout=30000"
   },
   "dependencies": {
     "@firebase/auth": "1.13.5",

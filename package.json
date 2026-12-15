@@ -7,11 +7,15 @@
   },
   "scripts": {
     "dev": "turbo run dev",
+    "dev:emulator": "node scripts/demo-emulator.mjs web",
+    "emulator": "node scripts/demo-emulator.mjs start",
+    "emulator:reset": "node scripts/demo-emulator.mjs reset",
+    "emulator:save": "node scripts/demo-emulator.mjs save",
     "build": "turbo run build",
     "lint": "turbo run lint && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
+    "test": "turbo run test --concurrency=1",
     "test:security": "firebase emulators:exec --project=demo-kryvex --only firestore,storage \"pnpm --filter @kryvex/security-tests test:security\"",
     "test:auth": "pnpm --filter @kryvex/functions build && firebase emulators:exec --project=demo-kryvex --only auth,firestore,functions \"pnpm --filter @kryvex/auth-tests test:auth\"",
     "test:e2e": "turbo run test:e2e"

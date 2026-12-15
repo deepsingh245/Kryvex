@@ -80,7 +80,9 @@ function createBrand(label = "KRYVEX"): HTMLElement {
   brand.className = "brand";
   const image = document.createElement("img");
   image.alt = "";
-  image.src = chrome.runtime.getURL("brand/kryvex-mark.png");
+  image.src = chrome.runtime.getURL(
+    `brand/kryvex-mark${window.matchMedia("(prefers-color-scheme: light)").matches ? "" : "-dark"}.png`,
+  );
   const text = document.createElement("span");
   text.textContent = label;
   brand.append(image, text);
@@ -312,7 +314,7 @@ function addIcon(input: HTMLInputElement): void {
   `;
   const image = document.createElement("img");
   image.alt = "";
-  image.src = chrome.runtime.getURL("brand/kryvex-mark.png");
+  image.src = chrome.runtime.getURL("brand/kryvex-mark-dark.png");
   image.style.cssText = "width:18px;height:18px;object-fit:contain;";
   button.append(image);
   button.addEventListener("click", (event) => {

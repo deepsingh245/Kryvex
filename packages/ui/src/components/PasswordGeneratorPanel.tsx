@@ -1,15 +1,17 @@
 "use client";
 
-import { Check, Copy, RotateCw } from "lucide-react";
-import { useState } from "react";
+import { Check, Copy, Info, RefreshCw, RotateCw } from "lucide-react";
+import { useId, useState } from "react";
 import {
   DEFAULT_GENERATOR_OPTIONS,
   generatePassword,
   type GeneratePasswordOptions,
 } from "@kryvex/password-generator";
 import { clipboard as clipboardModule } from "@kryvex/security";
+import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
+import { IconButton } from "./ui/icon-button";
 
 export interface PasswordGeneratorPanelProps {
   // Present when embedded (e.g. in the Login form's password SecretField);
@@ -25,6 +27,8 @@ const browserClipboard: clipboardModule.ClipboardIO = {
 
 const DEFAULT_CLIPBOARD_CLEAR_SECONDS = 30;
 const COPY_ANNOUNCEMENT_MS = 2000;
+const MIN_LENGTH = 8;
+const MAX_LENGTH = 128;
 
 const CHARSET_TOGGLES: {
   key: keyof Pick<
@@ -39,6 +43,11 @@ const CHARSET_TOGGLES: {
   { key: "includeSymbols", label: "!@#" },
 ];
 
+function clampLength(n: number) {
+  if (!Number.isFinite(n)) return DEFAULT_GENERATOR_OPTIONS.length;
+  return Math.min(MAX_LENGTH, Math.max(MIN_LENGTH, Math.round(n)));
+}
+
 export function PasswordGeneratorPanel({
   onUse,
   clipboardClearSeconds = DEFAULT_CLIPBOARD_CLEAR_SECONDS,
@@ -49,8 +58,14 @@ export function PasswordGeneratorPanel({
   const [password, setPassword] = useState(() =>
     generatePassword(DEFAULT_GENERATOR_OPTIONS),
   );
+  const [lengthDraft, setLengthDraft] = useState(
+    String(DEFAULT_GENERATOR_OPTIONS.length),
+  );
   const [error, setError] = useState<string | null>(null);
   const [justCopied, setJustCopied] = useState(false);
+  const [showAmbiguousHelp, setShowAmbiguousHelp] = useState(false);
+  const sliderId = useId();
+  const ambiguousHelpId = useId();
 
   function regenerate(next: GeneratePasswordOptions = options) {
     try {
@@ -70,6 +85,12 @@ export function PasswordGeneratorPanel({
     regenerate(next);
   }
 
+  function setLength(n: number) {
+    const length = clampLength(n);
+    setLengthDraft(String(length));
+    if (length !== options.length) update({ length });
+  }
+
   async function handleCopy() {
     try {
       await clipboardModule.copyWithAutoClear(
@@ -84,44 +105,40 @@ export function PasswordGeneratorPanel({
     }
   }
 
+  const fillPct =
+    ((options.length - MIN_LENGTH) / (MAX_LENGTH - MIN_LENGTH)) * 100;
+
   return (
-    <Card className="flex flex-col gap-4 p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <code className="flex-1 truncate rounded-md border border-border bg-surface-2 px-3 py-2.5 font-mono text-sm text-foreground">
+    <Card className="flex flex-col gap-5 p-4 sm:p-5">
+      <div className="flex items-center gap-2">
+        <output
+          aria-label="Generated password"
+          className="flex min-h-11 min-w-0 flex-1 items-center rounded-md border border-border bg-surface-2 px-3 py-2 font-mono text-sm break-all text-foreground select-all"
+        >
           {password}
-        </code>
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon"
+        </output>
+        <IconButton
+          variant="surface"
           aria-label="Regenerate"
           onClick={() => regenerate()}
         >
-          <RotateCw className="h-4 w-4" strokeWidth={1.75} />
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="icon"
+          <RotateCw className="h-4.5 w-4.5" strokeWidth={1.75} />
+        </IconButton>
+        <IconButton
+          variant="surface"
           aria-label="Copy"
           onClick={() => void handleCopy()}
         >
           {justCopied ? (
-            <Check className="h-4 w-4 text-success" strokeWidth={2} />
+            <Check className="h-4.5 w-4.5 text-success" strokeWidth={2} />
           ) : (
-            <Copy className="h-4 w-4" strokeWidth={1.75} />
+            <Copy className="h-4.5 w-4.5" strokeWidth={1.75} />
           )}
-        </Button>
-        {onUse && (
-          <Button
-            type="button"
-            variant="primary"
-            onClick={() => onUse(password)}
-          >
-            Use
-          </Button>
-        )}
+        </IconButton>
       </div>
+      <span className="sr-only" role="status" aria-live="polite">
+        {justCopied ? "Copied" : ""}
+      </span>
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -129,40 +146,116 @@ export function PasswordGeneratorPanel({
         </p>
       )}
 
-      <label className="flex flex-col gap-1.5 text-sm text-foreground">
-        Length: {options.length}
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <label
+            htmlFor={sliderId}
+            className="text-sm font-medium text-foreground"
+          >
+            Length: {options.length}
+          </label>
+          <input
+            type="number"
+            inputMode="numeric"
+            aria-label="Password length"
+            min={MIN_LENGTH}
+            max={MAX_LENGTH}
+            value={lengthDraft}
+            onChange={(e) => setLengthDraft(e.target.value)}
+            onBlur={() => setLength(Number(lengthDraft))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") setLength(Number(lengthDraft));
+            }}
+            className="h-9 w-16 rounded-full border border-border bg-surface text-center font-mono text-sm text-foreground outline-none [appearance:textfield] focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          />
+        </div>
         <input
+          id={sliderId}
           type="range"
-          min={8}
-          max={128}
+          min={MIN_LENGTH}
+          max={MAX_LENGTH}
           value={options.length}
-          onChange={(e) => update({ length: Number(e.target.value) })}
-          className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-surface-2 accent-primary"
+          onChange={(e) => setLength(Number(e.target.value))}
+          style={{
+            background: `linear-gradient(to right, var(--color-primary) ${fillPct}%, var(--color-surface-2) ${fillPct}%)`,
+          }}
+          className="h-2 w-full cursor-pointer appearance-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card [&::-moz-range-thumb]:h-6 [&::-moz-range-thumb]:w-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-md [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-md"
         />
-      </label>
+      </div>
 
-      <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-foreground">
-        {CHARSET_TOGGLES.map(({ key, label }) => (
-          <label key={key} className="flex items-center gap-1.5">
+      <fieldset className="flex flex-col gap-2.5">
+        <legend className="mb-2.5 text-sm font-medium text-foreground">
+          Include characters
+        </legend>
+        <div className="grid grid-cols-4 gap-2">
+          {CHARSET_TOGGLES.map(({ key, label }) => (
+            <label
+              key={key}
+              className={cn(
+                "flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border font-mono text-sm font-medium transition-colors duration-150 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                options[key]
+                  ? "border-primary/50 bg-primary/10 text-foreground"
+                  : "border-border text-text-secondary hover:border-border-strong",
+              )}
+            >
+              <input
+                type="checkbox"
+                checked={options[key]}
+                onChange={(e) => update({ [key]: e.target.checked })}
+                className="h-4.5 w-4.5 rounded accent-primary"
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+        <div className="flex items-center gap-1">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-foreground">
             <input
               type="checkbox"
-              checked={options[key]}
-              onChange={(e) => update({ [key]: e.target.checked })}
-              className="h-4 w-4 rounded border-border-strong accent-primary"
+              checked={options.excludeAmbiguous}
+              onChange={(e) => update({ excludeAmbiguous: e.target.checked })}
+              aria-describedby={showAmbiguousHelp ? ambiguousHelpId : undefined}
+              className="h-4.5 w-4.5 rounded accent-primary"
             />
-            {label}
+            Exclude ambiguous
           </label>
-        ))}
-        <label className="flex items-center gap-1.5">
-          <input
-            type="checkbox"
-            checked={options.excludeAmbiguous}
-            onChange={(e) => update({ excludeAmbiguous: e.target.checked })}
-            className="h-4 w-4 rounded border-border-strong accent-primary"
-          />
-          Exclude ambiguous
-        </label>
-      </div>
+          <IconButton
+            size="sm"
+            aria-label="About excluding ambiguous characters"
+            aria-expanded={showAmbiguousHelp}
+            onClick={() => setShowAmbiguousHelp((s) => !s)}
+          >
+            <Info className="h-4 w-4" strokeWidth={1.75} />
+          </IconButton>
+        </div>
+        {showAmbiguousHelp && (
+          <p id={ambiguousHelpId} className="-mt-1 text-xs text-text-secondary">
+            Leaves out look-alike characters such as 0/O and 1/l/I, so the
+            password is easier to read and type by hand.
+          </p>
+        )}
+      </fieldset>
+
+      {onUse ? (
+        <Button
+          type="button"
+          variant="primary"
+          className="w-full"
+          onClick={() => onUse(password)}
+        >
+          Use this password
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          variant="primary"
+          className="w-full"
+          onClick={() => regenerate()}
+        >
+          <RefreshCw className="h-4 w-4" strokeWidth={2} />
+          Generate Password
+        </Button>
+      )}
     </Card>
   );
 }

@@ -40,6 +40,23 @@ describe("userProfileSettingsSchema", () => {
     ).toBe(false);
   });
 
+  it("keeps lockOnBackground and accepts profiles written without it", () => {
+    const parsed = userProfileSettingsSchema.safeParse(
+      validSettings({ lockOnBackground: false }),
+    );
+    expect(parsed.success && parsed.data.lockOnBackground).toBe(false);
+    const legacy = userProfileSettingsSchema.safeParse(validSettings());
+    expect(legacy.success && legacy.data.lockOnBackground).toBeUndefined();
+  });
+
+  it("rejects a non-boolean lockOnBackground", () => {
+    expect(
+      userProfileSettingsSchema.safeParse(
+        validSettings({ lockOnBackground: "no" }),
+      ).success,
+    ).toBe(false);
+  });
+
   it("rejects a missing field", () => {
     const settings = validSettings();
     delete (settings as { autoLockMinutes?: number }).autoLockMinutes;

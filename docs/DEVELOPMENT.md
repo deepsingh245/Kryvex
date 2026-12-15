@@ -41,6 +41,12 @@ pnpm test:auth          # Auth/prelogin flow tests, run only via `firebase emula
 pnpm test:e2e           # Playwright suites, including the Chromium extension fixture
 ```
 
+The root unit-test command runs package suites one at a time so the
+production-strength Argon2 backup tests do not compete for CPU and memory.
+Mobile Jest also runs in-band and exits after its assertions; its 30-second
+test limit, the web/UI 15-second limits, and the auth emulator's longer
+recovery limit allow for cold starts on CI hosts without weakening KDF settings.
+
 Known TypeScript-6.0.3-under-pnpm quirks worked around in the shared config
 (`packages/tsconfig/base.json`, `apps/mobile/tsconfig.json`) rather than left
 as recurring friction:
@@ -178,6 +184,29 @@ pnpm test:security                                                  # `firebase 
 `firebase/storage.rules` are the real, deployable rules (transcribed from
 `docs/FIREBASE_SECURITY.md` §2–3).
 
+### Manual demo vault
+
+Run `npm run emulator` from the repo root. It builds Functions, starts the
+local `demo-kryvex` Auth/Firestore/Storage/Functions emulators, and creates one
+encrypted sample of every vault item type on first launch. Five small fake
+attachments cover image, PDF, file, and both sides of a government ID. The
+emulator snapshot is kept in ignored `.local-emulator/data` and imported on
+the next launch. Stop the command with Ctrl+C and let its export finish. On
+Windows, `npm run emulator:save` explicitly saves your latest local edits
+before stopping if the terminal ends before Firebase completes its export.
+
+In another terminal, run `npm run dev:emulator` for the web app. It loads
+`apps/web/.env.emulator` into the child process, overriding any real-project
+values in `.env.local` without editing that file. Stop any other `next dev`
+server for this repo first. Sign in with `demo@kryvex.test` and the local-only
+master password `KryvexDemo2026!`.
+
+With the emulators running, `npm run emulator:reset` deletes only the demo
+account, its items, and encrypted attachment blobs, then recreates the sample
+vault and saves the snapshot. Other emulator accounts remain. These scripts
+refuse to reset a non-`demo-kryvex` project; the credentials and sample data
+must never be used for a real account.
+
 `packages/firebase`'s `resolveFirebaseEmulatorConfig()` is a pure function
 that decides _whether/where_ a client should point at the emulator, given
 already-resolved env values — it does not itself call `initializeApp`/
@@ -248,6 +277,55 @@ Phase 1 onward:
   sync, key management, or attachment handling merges without the security
   review step in build spec §63 having been done and noted in the PR/commit
   description.
+
+## 7a. Sign-in / unlock performance
+
+**Measuring.** Open any page with `?perf=1` (sticks for the tab), then sign
+in or unlock: the console prints a table of step durations —
+`getKdfParams`, `argon2id`, `firebaseSignIn`, `profileRead` and the total.
+Durations and step names only; never inputs, emails or key material. The
+same marks show in DevTools' Performance panel as `kryvex:*` measures.
+
+**Where the time goes.** Steps are inherently sequential (salt → Argon2 →
+Firebase auth → profile unwrap), so the floor is one Argon2 run plus ~4
+network round trips:
+
+| Step             | Kind           | Notes                                                                                                                                                                                           |
+| ---------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getKdfParams`   | Cloud Function | Cold start when idle (no `minInstances`); server does `getUserByEmail` + a Firestore read                                                                                                       |
+| `argon2id`       | CPU            | **Dominant cost.** Pure-JS Argon2id, m=64 MiB, t=3. Measured 2.4–4.7 s per run on a desktop CPU (Node 24, same `@noble/hashes` 2.4.0 build); mid-range Android phones are typically 2–4× slower |
+| `firebaseSignIn` | network ×2     | `signInWithPassword` + Firebase's own `accounts:lookup`                                                                                                                                         |
+| `profileRead`    | Firestore      | First Firestore op of the session (connection setup)                                                                                                                                            |
+
+**What changed (Nov 2026).**
+
+- Argon2 runs in a Web Worker (`apps/web/src/workers/kdf.worker.ts`), with
+  a main-thread fallback. Same implementation and parameters. It is **not
+  faster**, but the UI no longer freezes and the button shows real progress.
+- KDF parameters are prefetched when the email field loses focus, so the
+  Cloud Function round trip (including any cold start) overlaps with typing
+  the password.
+- The worker is prewarmed when the sign-in/unlock page mounts.
+- Unlock reuses a profile read started when the vault locked, instead of
+  reading it after the password is submitted. If decryption fails and the
+  prefetched salt is stale (password changed or recovered elsewhere), it
+  re-reads once.
+- Refreshing a vault page (or reopening the installed app) now goes
+  straight to Unlock and back to the same page. It used to bounce a
+  still-signed-in user to `/welcome`, from where the natural next tap was a
+  full Sign in (extra Cloud Function call + Firebase auth) rather than an
+  Unlock.
+
+**Not changed, and why.** KDF parameters, App Check, rate limiting and the
+Firestore `kdfParams` floor are untouched. Lowering Argon2 cost for speed
+is out of scope by design.
+
+**Recommended next step.** Most of the remaining wall-clock is Argon2 CPU
+time. A WebAssembly Argon2id (same algorithm and parameters) is typically
+several times faster than pure JS, especially on phones. It's a new crypto
+dependency, so it needs a decisions-log entry and a security review. The
+remainder is hosting: a `minInstances: 1` on `getKdfParams` removes cold
+starts for a small monthly cost.
 
 ## 8. Contributing workflow (once code exists)
 

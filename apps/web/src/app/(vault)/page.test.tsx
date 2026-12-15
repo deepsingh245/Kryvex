@@ -5,16 +5,33 @@ import Home from "./page";
 import { useVaultItems } from "@/hooks/useVaultItems";
 
 const searchParamsGet = vi.fn<(key: string) => string | null>(() => null);
+const { reminderSettings } = vi.hoisted(() => ({
+  reminderSettings: { enabled: false },
+}));
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => ({ get: searchParamsGet }),
+  useSearchParams: () => ({ get: searchParamsGet, toString: () => "" }),
+  useRouter: () => ({ replace: vi.fn() }),
 }));
 
 vi.mock("@/providers/VaultProvider", () => ({
-  useVault: () => ({ settings: undefined }),
+  useVault: () => ({
+    settings: { passwordChangeRemindersEnabled: reminderSettings.enabled },
+  }),
 }));
 
 vi.mock("@/hooks/useVaultItems", () => ({
   useVaultItems: vi.fn(),
+}));
+
+vi.mock("@/hooks/useSidebarLayout", () => ({
+  useSidebarLayout: () => ({
+    layout: {
+      version: 1,
+      links: [{ id: "saved-tag", kind: "tag", value: "kryvex" }],
+      groups: [],
+    },
+    loading: false,
+  }),
 }));
 
 const mockedUseVaultItems = vi.mocked(useVaultItems);
@@ -57,6 +74,7 @@ function mockVaultItems(
     createItem: vi.fn(),
     updateItem: vi.fn(),
     toggleFavorite: vi.fn(),
+    togglePin: vi.fn(),
     softDeleteItem: vi.fn(),
     resolveConflict: vi.fn(),
     importExternalConflict: vi.fn(),
@@ -93,8 +111,53 @@ function emailItem(): DecryptedVaultItem {
 // (vault)/layout.test.tsx — this page no longer has that logic itself.
 describe("Home", () => {
   beforeEach(() => {
+    reminderSettings.enabled = false;
     searchParamsGet.mockReset();
     searchParamsGet.mockImplementation(() => null);
+    localStorage.clear();
+  });
+
+  it("shows due passwords only when reminders are enabled", () => {
+    const oldItem = {
+      ...loginItem(),
+      createdAt: { toDate: () => new Date("2025-01-01T00:00:00Z") },
+    };
+    mockVaultItems({ items: [oldItem] });
+    const { rerender } = render(<Home />);
+    expect(screen.queryByText(/180-day review/)).not.toBeInTheDocument();
+    reminderSettings.enabled = true;
+    rerender(<Home />);
+    expect(screen.getByText(/180-day review/)).toBeInTheDocument();
+    expect(
+      screen
+        .getByText(/180-day review/)
+        .closest('[role="status"]')
+        ?.querySelector('a[href="/item/item1"]'),
+    ).toBeTruthy();
+  });
+
+  it("keeps the chosen layout across remounts (persisted preference)", () => {
+    mockVaultItems({ items: [loginItem()] });
+    const { unmount } = render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: "One by one" }));
+    expect(localStorage.getItem("kryvex-vault-view")).toBe("list");
+    unmount();
+
+    render(<Home />);
+    expect(screen.getByRole("button", { name: "One by one" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.queryByLabelText("Username")).not.toBeInTheDocument();
+  });
+
+  it("gives every All-at-once card a direct Edit link", () => {
+    mockVaultItems({ items: [loginItem()] });
+    render(<Home />);
+    expect(screen.getByRole("link", { name: "Edit GitHub" })).toHaveAttribute(
+      "href",
+      "/item/item1/edit",
+    );
   });
 
   it("shows the empty-vault message with no items", () => {
@@ -145,12 +208,17 @@ describe("Home", () => {
     expect(screen.queryByText(/unable to sync/i)).not.toBeInTheDocument();
   });
 
-  it("Add link points at plain /item/new with no active category", () => {
+  it("Add menu includes new item and import", () => {
     mockVaultItems();
     render(<Home />);
-    expect(screen.getByText("Add").closest("a")).toHaveAttribute(
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("menuitem", { name: "New item" })).toHaveAttribute(
       "href",
       "/item/new",
+    );
+    expect(screen.getByRole("menuitem", { name: "Import" })).toHaveAttribute(
+      "href",
+      "/import",
     );
   });
 
@@ -160,9 +228,28 @@ describe("Home", () => {
     );
     mockVaultItems({ items: [emailItem()] });
     render(<Home />);
-    expect(screen.getByText("Add").closest("a")).toHaveAttribute(
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("menuitem", { name: "New item" })).toHaveAttribute(
       "href",
       "/item/new?type=email",
+    );
+  });
+
+  it("opens a saved tag view across item types", () => {
+    searchParamsGet.mockImplementation((key) =>
+      key === "view" ? "saved-tag" : null,
+    );
+    const tagged = loginItem();
+    if (tagged.decryptFailed) throw new Error("Test item is unreadable.");
+    tagged.content.tags = ["kryvex"];
+    mockVaultItems({ items: [tagged, emailItem()] });
+    render(<Home />);
+    expect(screen.getByText("GitHub")).toBeInTheDocument();
+    expect(screen.queryByText("Personal email")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("menuitem", { name: "New item" })).toHaveAttribute(
+      "href",
+      "/item/new?view=saved-tag",
     );
   });
 

@@ -140,6 +140,8 @@ beforeEach(() => {
     unlockWithBiometric: vi.fn(),
     enableBiometric: vi.fn(),
     disableBiometric: vi.fn(),
+    signedOutExplicitly: false,
+    prefetchKdfParams: vi.fn(),
   });
   mockedCreateIndexedDbItemStore.mockReturnValue(createFakeLocalStore());
   mockedUseOnlineStatus.mockReturnValue(true);
@@ -233,6 +235,25 @@ describe("useVaultItems — offline-first load", () => {
 });
 
 describe("useVaultItems — writes", () => {
+  it("encrypts and syncs pin changes through the normal item update path", async () => {
+    mockedUpdateVaultItem.mockResolvedValue(undefined);
+    const { result } = renderHook(() => useVaultItems());
+    await waitFor(() => expect(capturedOnNext).toBeDefined());
+    act(() => {
+      capturedOnNext!([rawDocFor(LOGIN_CONTENT)]);
+    });
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+    await act(async () => {
+      await result.current.togglePin("item1");
+    });
+    const item = result.current.items[0]!;
+    expect(item.decryptFailed).toBe(false);
+    if (!item.decryptFailed) expect(item.content.pinned).toBe(true);
+    expect(mockedUpdateVaultItem).toHaveBeenCalledTimes(1);
+    const written = mockedUpdateVaultItem.mock.calls[0]?.[3];
+    expect(written).not.toHaveProperty("pinned");
+  });
+
   it("createItem calls createVaultItem and reflects the new item immediately", async () => {
     mockedCreateVaultItem.mockResolvedValue(undefined);
     const { result } = renderHook(() => useVaultItems());
@@ -246,6 +267,27 @@ describe("useVaultItems — writes", () => {
     expect(id).toBeTruthy();
     expect(mockedCreateVaultItem).toHaveBeenCalledTimes(1);
     expect(result.current.items.some((i) => i.id === id)).toBe(true);
+  });
+
+  it("does not report a bulk import as created when Firestore rejects it", async () => {
+    mockedCreateVaultItem.mockRejectedValueOnce(
+      new Error("network unavailable"),
+    );
+    const { result } = renderHook(() => useVaultItems());
+    await waitFor(() => expect(capturedOnNext).toBeDefined());
+    await act(async () => {
+      await expect(
+        result.current.createItem(
+          "login",
+          LOGIN_CONTENT,
+          [],
+          "imported",
+          false,
+          true,
+        ),
+      ).rejects.toThrow("network unavailable");
+    });
+    expect(result.current.items).toHaveLength(0);
   });
 
   it("a permission-denied rejection produces a conflict", async () => {

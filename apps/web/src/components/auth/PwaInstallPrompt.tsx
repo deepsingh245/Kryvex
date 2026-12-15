@@ -42,9 +42,8 @@ export function PwaInstallPrompt() {
   );
 
   useEffect(() => {
-    if ("serviceWorker" in navigator) {
-      void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
-    }
+    // Service worker registration lives in ServiceWorkerRegistrar (root
+    // layout), so it no longer depends on visiting this page first.
     const onInstall = (event: Event) => {
       event.preventDefault();
       setInstallEvent(event as InstallPromptEvent);

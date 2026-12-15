@@ -39,6 +39,25 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        // Installed PWAs must pick up a new service worker promptly; a
+        // cached sw.js would pin users to an old app shell.
+        source: "/sw.js",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "no-cache, no-store, must-revalidate",
+          },
+          {
+            key: "Content-Type",
+            value: "application/javascript; charset=utf-8",
+          },
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'self'; script-src 'self'",
+          },
+        ],
+      },
     ];
   },
 };

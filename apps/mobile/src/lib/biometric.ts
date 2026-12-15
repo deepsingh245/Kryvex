@@ -27,6 +27,7 @@ const SECURE_STORE_OPTIONS: SecureStore.SecureStoreOptions = {
 interface NativeBiometricRecord {
   uid: string;
   vaultEncryptionKey: string;
+  credentialEpoch?: number;
 }
 
 export class BiometricUnsupportedError extends Error {
@@ -69,6 +70,7 @@ export async function hasBiometricEnrollment(uid: string): Promise<boolean> {
 export async function enrollBiometric(
   uid: string,
   vaultEncryptionKey: Uint8Array,
+  credentialEpoch = 0,
 ): Promise<void> {
   if (vaultEncryptionKey.length !== VAULT_KEY_BYTES) {
     throw new Error("Invalid vault key.");
@@ -78,6 +80,7 @@ export async function enrollBiometric(
   const record: NativeBiometricRecord = {
     uid,
     vaultEncryptionKey: bytesToBase64(vaultEncryptionKey),
+    credentialEpoch,
   };
   await SecureStore.setItemAsync(
     SECURE_STORE_KEY,
@@ -87,7 +90,10 @@ export async function enrollBiometric(
   await AsyncStorage.setItem(ENROLLMENT_MARKER_KEY, uid);
 }
 
-export async function unlockWithBiometric(uid: string): Promise<Uint8Array> {
+export async function unlockWithBiometric(
+  uid: string,
+  credentialEpoch = 0,
+): Promise<Uint8Array> {
   if (!(await hasBiometricEnrollment(uid))) {
     throw new BiometricUnsupportedError("Biometric unlock isn't enabled.");
   }
@@ -105,7 +111,11 @@ export async function unlockWithBiometric(uid: string): Promise<Uint8Array> {
 
   try {
     const record = JSON.parse(stored) as Partial<NativeBiometricRecord>;
-    if (record.uid !== uid || typeof record.vaultEncryptionKey !== "string") {
+    if (
+      record.uid !== uid ||
+      typeof record.vaultEncryptionKey !== "string" ||
+      (record.credentialEpoch ?? 0) !== credentialEpoch
+    ) {
       throw new Error("Biometric enrollment belongs to another account.");
     }
     const vaultEncryptionKey = base64ToBytes(record.vaultEncryptionKey);

@@ -1,5 +1,6 @@
 "use client";
 
+import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { secureLogger } from "@kryvex/security";
@@ -16,7 +17,9 @@ import {
 } from "@kryvex/ui";
 import { BackLink } from "@/components/layout/BackLink";
 import { useCreateAttachment } from "@/hooks/useCreateAttachment";
+import { useIsDesktopUp } from "@/hooks/useMediaQuery";
 import { newItemId, useVaultItems } from "@/hooks/useVaultItems";
+import { useSidebarLayout } from "@/hooks/useSidebarLayout";
 import { useVault } from "@/providers/VaultProvider";
 
 const ATTACHMENT_TYPES = new Set<ItemType>(["image", "pdf", "file"]);
@@ -70,7 +73,22 @@ export default function NewItemPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const typeParam = searchParams.get("type");
-  const { createItem } = useVaultItems();
+  const viewId = searchParams.get("view");
+  const { layout: sidebarLayout, loading: sidebarLoading } = useSidebarLayout();
+  const savedLink = [
+    ...sidebarLayout.links,
+    ...sidebarLayout.groups.flatMap((group) => group.links),
+  ].find((link) => link.id === viewId);
+  const tagParam = savedLink?.kind === "tag" ? savedLink.value : undefined;
+  const { createItem, items } = useVaultItems();
+  const existingTags = [
+    ...new Set(
+      items.flatMap((item) =>
+        !item.deleted && !item.decryptFailed ? item.content.tags : [],
+      ),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
+  const isDesktop = useIsDesktopUp();
   const createAttachment = useCreateAttachment();
   const [selectedType, setSelectedType] = useState<ItemType | null>(() =>
     initialTypeFromParam(typeParam),
@@ -82,13 +100,23 @@ export default function NewItemPage() {
   // to return to where the user actually came from (the filtered
   // category), not fall back to a picker screen they never saw.
   const skippedPicker = initialTypeFromParam(typeParam) !== null;
-  const backHref = typeParam ? `/?type=${typeParam}` : "/";
+  const backHref =
+    tagParam && viewId
+      ? `/?view=${encodeURIComponent(viewId)}`
+      : typeParam
+        ? `/?type=${typeParam}`
+        : "/";
+  const withSelectedTag = (tags: string[]) =>
+    tagParam && !tags.includes(tagParam) ? [...tags, tagParam] : tags;
 
   async function handleSubmit(content: ItemContent) {
     setError(null);
     setSubmitting(true);
     try {
-      const id = await createItem(content.type, content);
+      const id = await createItem(content.type, {
+        ...content,
+        tags: withSelectedTag(content.tags),
+      });
       router.push(`/item/${id}`);
     } catch (err) {
       secureLogger.error("Failed to create item");
@@ -112,7 +140,7 @@ export default function NewItemPage() {
         {
           type,
           title: values.title,
-          tags: values.tags,
+          tags: withSelectedTag(values.tags),
           notes: values.notes,
           customFields: values.customFields,
           attachmentId,
@@ -148,7 +176,7 @@ export default function NewItemPage() {
         {
           type: "governmentId",
           title: values.title,
-          tags: values.tags,
+          tags: withSelectedTag(values.tags),
           notes: values.notes,
           customFields: values.customFields,
           frontAttachmentId,
@@ -164,6 +192,10 @@ export default function NewItemPage() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (viewId && sidebarLoading) {
+    return <main className="p-6">Loading saved view…</main>;
   }
 
   if (!selectedType) {
@@ -191,9 +223,28 @@ export default function NewItemPage() {
     );
   }
 
+  // Only the generic ItemForm has a desktop layout; the upload forms stay
+  // single-column at every width.
+  const desktopForm =
+    isDesktop &&
+    !isAttachmentType(selectedType) &&
+    selectedType !== "governmentId";
+
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-6 sm:px-8 sm:py-8">
-      <h1 className="text-xl font-semibold text-foreground">
+    <main
+      className={
+        desktopForm
+          ? "mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-8 py-8"
+          : "mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-6 sm:px-8 sm:py-8"
+      }
+    >
+      <h1
+        className={
+          desktopForm
+            ? "border-b border-border pb-5 text-2xl font-semibold text-foreground"
+            : "text-xl font-semibold text-foreground"
+        }
+      >
         Add {ITEM_TYPE_LABELS[selectedType]}
       </h1>
       {isAttachmentType(selectedType) ? (
@@ -218,12 +269,23 @@ export default function NewItemPage() {
       ) : (
         <ItemForm
           type={selectedType}
+          existingTags={existingTags}
           onSubmit={(content) => void handleSubmit(content)}
           onCancel={() =>
             skippedPicker ? router.push(backHref) : setSelectedType(null)
           }
           submitting={submitting}
           clipboardClearSeconds={settings?.clipboardClearSeconds}
+          layout={desktopForm ? "desktop" : "stacked"}
+          aside={
+            <p className="flex gap-2 rounded-lg border border-border bg-card p-4 text-xs text-text-secondary">
+              <ShieldCheck
+                className="mt-px h-3.5 w-3.5 shrink-0 text-success"
+                aria-hidden
+              />
+              Everything you enter is encrypted on this device before it syncs.
+            </p>
+          }
         />
       )}
       {error && (

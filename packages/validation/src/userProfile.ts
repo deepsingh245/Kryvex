@@ -12,6 +12,8 @@ export const userProfileSettingsSchema = z.object({
   autoLockMinutes: z.number().int().positive(),
   clipboardClearSeconds: z.number().int().positive(),
   biometricUnlockEnabled: z.boolean(),
+  lockOnBackground: z.boolean().optional(),
+  passwordChangeRemindersEnabled: z.boolean().optional(),
 });
 
 export type UserProfileSettingsInput = z.infer<
