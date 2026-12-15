@@ -3,14 +3,17 @@
 import { LogIn } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { signInFormSchema } from "@kryvex/validation";
 import { secureLogger } from "@kryvex/security";
 import { Button, Input, Label } from "@kryvex/ui";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
+import { KdfProgress } from "@/components/auth/KdfProgress";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { PwaInstallPrompt } from "@/components/auth/PwaInstallPrompt";
+import { prewarmKdfWorker } from "@/lib/kdfClient";
+import { nextFromLocation, withNextParam } from "@/lib/nextPath";
 import { useVault } from "@/providers/VaultProvider";
 
 // Deliberately generic — never reveal whether the email or the password was
@@ -18,12 +21,29 @@ import { useVault } from "@/providers/VaultProvider";
 const GENERIC_ERROR = "Invalid email or password.";
 
 export default function SignInPage() {
-  const { signIn } = useVault();
+  const { state, signIn, prefetchKdfParams } = useVault();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [masterPassword, setMasterPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
+  const submittingRef = useRef(false);
+
+  useEffect(() => {
+    prewarmKdfWorker();
+  }, []);
+
+  // Already signed in (e.g. the installed app reopened on this page): skip
+  // the form. Not while our own submit is mid-flight — that flow navigates
+  // itself once it finishes.
+  useEffect(() => {
+    if (submittingRef.current) return;
+    if (state.status === "UNLOCKED") router.replace(nextFromLocation());
+    if (state.status === "AUTHENTICATED_LOCKED") {
+      router.replace(withNextParam("/unlock", nextFromLocation()));
+    }
+  }, [state.status, router]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -35,13 +55,16 @@ export default function SignInPage() {
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
+    setProgress(null);
     try {
-      await signIn(parsed.data.email, parsed.data.masterPassword);
-      router.push("/");
+      await signIn(parsed.data.email, parsed.data.masterPassword, setProgress);
+      router.replace(nextFromLocation());
     } catch {
       secureLogger.error("Sign-in failed", { email: parsed.data.email });
       setError(GENERIC_ERROR);
+      submittingRef.current = false;
     } finally {
       setSubmitting(false);
     }
@@ -70,6 +93,7 @@ export default function SignInPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              onBlur={() => prefetchKdfParams(email)}
             />
           </div>
 
@@ -90,6 +114,8 @@ export default function SignInPage() {
           <Button type="submit" size="lg" disabled={submitting}>
             {submitting ? "Signing in…" : "Sign in"}
           </Button>
+
+          {submitting && <KdfProgress progress={progress} />}
 
           <div className="flex flex-col items-center gap-2">
             <PwaInstallPrompt />

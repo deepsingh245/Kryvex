@@ -1,32 +1,42 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   Alert,
-  buttonVariants,
+  Button,
   cn,
+  Dialog,
   EmptyState,
   SearchInput,
-  Select,
   Sheet,
   Skeleton,
 } from "@kryvex/ui";
 import type { DecryptedVaultItem } from "@kryvex/vault";
+import { sortPinnedItems } from "@kryvex/vault";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { useIsDesktopUp } from "@/hooks/useMediaQuery";
 import { CredentialTable } from "./CredentialTable";
+import { PasswordReminderNotice } from "@/components/vault/PasswordReminderNotice";
+import {
+  AddMenu,
+  SortMenu,
+  type SortKey,
+} from "@/components/vault/VaultActionMenus";
 import { ItemDetailPane } from "./ItemDetailPane";
 import { toDate } from "./itemMeta";
 import { TypeSummary } from "./TypeSummary";
-
-type SortKey = "recent" | "name";
 
 interface VaultDashboardProps {
   heading: string;
   /** Every non-deleted item, unfiltered — drives the summary counts. */
   allItems: DecryptedVaultItem[];
+  summaryItems?: DecryptedVaultItem[];
+  viewId?: string | null;
+  categoryType?: string | null;
+  showSummaryTypes?: boolean;
+  reminderItems?: DecryptedVaultItem[];
   /** Items after search / tag / type / favorites filters. */
   visible: DecryptedVaultItem[];
   loading: boolean;
@@ -41,6 +51,8 @@ interface VaultDashboardProps {
   favoritesOnly: boolean;
   addHref: string;
   onToggleFavorite: (id: string) => void;
+  onTogglePin?: ((id: string) => void) | undefined;
+  onDelete?: ((id: string) => Promise<void>) | undefined;
   clipboardClearSeconds?: number | undefined;
 }
 
@@ -56,6 +68,11 @@ function titleOf(item: DecryptedVaultItem): string {
 export function VaultDashboard({
   heading,
   allItems,
+  summaryItems,
+  viewId,
+  categoryType,
+  showSummaryTypes,
+  reminderItems = [],
   visible,
   loading,
   loadError,
@@ -69,25 +86,27 @@ export function VaultDashboard({
   favoritesOnly,
   addHref,
   onToggleFavorite,
+  onTogglePin,
+  onDelete,
   clipboardClearSeconds,
 }: VaultDashboardProps) {
   const isDesktop = useIsDesktopUp();
   const [sort, setSort] = useState<SortKey>("recent");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const sorted = useMemo(() => {
-    const copy = [...visible];
-    if (sort === "name") {
-      copy.sort((a, b) => titleOf(a).localeCompare(titleOf(b)));
-    } else {
-      copy.sort(
-        (a, b) =>
-          (toDate(b.updatedAt)?.getTime() ?? 0) -
-          (toDate(a.updatedAt)?.getTime() ?? 0),
-      );
-    }
-    return copy;
+    return sortPinnedItems(
+      visible,
+      sort === "name"
+        ? (a, b) => titleOf(a).localeCompare(titleOf(b))
+        : (a, b) =>
+            (toDate(b.updatedAt)?.getTime() ?? 0) -
+            (toDate(a.updatedAt)?.getTime() ?? 0),
+    );
   }, [visible, sort]);
 
   // On desktop the pane always shows something sensible: the explicit pick,
@@ -98,6 +117,20 @@ export function VaultDashboard({
   function handleSelect(id: string) {
     setSelectedId(id);
     if (!isDesktop) setSheetOpen(true);
+  }
+
+  async function confirmDelete() {
+    if (!deleteTargetId || !onDelete) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await onDelete(deleteTargetId);
+      setDeleteTargetId(null);
+    } catch {
+      setDeleteError("Failed to delete item. Please try again.");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   const showEmpty = !loading && sorted.length === 0;
@@ -120,31 +153,21 @@ export function VaultDashboard({
             onChange={(e) => onQueryChange(e.target.value)}
             className="w-56 lg:w-72"
           />
-          <Select
-            aria-label="Sort items"
-            value={sort}
-            onChange={(v) => setSort(v as SortKey)}
-            className="w-40"
-          >
-            <option value="recent">Recently updated</option>
-            <option value="name">Name (A–Z)</option>
-          </Select>
-          <Link
-            href={addHref}
-            className={buttonVariants({ variant: "primary" })}
-          >
-            <Plus className="h-4 w-4" strokeWidth={2} />
-            Add item
-          </Link>
+          <SortMenu value={sort} onChange={setSort} />
+          <AddMenu addHref={addHref} />
           <ThemeToggle />
         </div>
       </div>
 
       <TypeSummary
-        items={allItems}
+        items={summaryItems ?? allItems}
         typeFilter={typeFilter}
         favoritesOnly={favoritesOnly}
+        viewId={viewId}
+        categoryType={categoryType}
+        showTypes={showSummaryTypes}
       />
+      <PasswordReminderNotice items={reminderItems} />
 
       {loadError && <Alert variant="destructive">{loadError}</Alert>}
 
@@ -213,6 +236,15 @@ export function VaultDashboard({
               selectedId={selected?.id ?? null}
               onSelect={handleSelect}
               onToggleFavorite={onToggleFavorite}
+              onTogglePin={onTogglePin}
+              onRequestDelete={
+                onDelete
+                  ? (id) => {
+                      setDeleteError(null);
+                      setDeleteTargetId(id);
+                    }
+                  : undefined
+              }
               clipboardClearSeconds={clipboardClearSeconds}
             />
           )}
@@ -245,6 +277,39 @@ export function VaultDashboard({
           />
         </Sheet>
       )}
+      <Dialog
+        open={deleteTargetId !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteTargetId(null);
+        }}
+        title="Delete this item?"
+        description="This cannot be undone from this device."
+      >
+        {deleteError && (
+          <p role="alert" className="mb-3 text-sm text-destructive">
+            {deleteError}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setDeleteTargetId(null)}
+            disabled={deleting}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() => void confirmDelete()}
+            disabled={deleting}
+          >
+            <Trash2 className="h-4 w-4" />
+            {deleting ? "Deleting…" : "Delete"}
+          </Button>
+        </div>
+      </Dialog>
     </main>
   );
 }

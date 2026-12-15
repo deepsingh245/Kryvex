@@ -11,6 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@hookform/resolvers": "^5.2.2",
     "@kryvex/crypto": "workspace:*",
     "@kryvex/firebase": "workspace:*",
     "@kryvex/security": "workspace:*",
@@ -20,7 +22,7 @@
     "@kryvex/ui": "workspace:*",
     "@kryvex/validation": "workspace:*",
     "@kryvex/vault": "workspace:*",
-    "@hookform/resolvers": "^5.2.2",
+    "@zip.js/zip.js": "^2.25.1",
     "idb": "^8.0.3",
     "lucide-react": "^0.545.0",
     "next": "16.3.4",

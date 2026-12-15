@@ -14,7 +14,8 @@
   "dependencies": {
     "@kryvex/crypto": "workspace:*",
     "@kryvex/types": "workspace:*",
-    "@kryvex/validation": "workspace:*"
+    "@kryvex/validation": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@kryvex/eslint-config": "workspace:*",

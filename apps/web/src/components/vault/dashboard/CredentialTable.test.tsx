@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { DecryptedVaultItem } from "@kryvex/vault";
 import { CredentialTable } from "./CredentialTable";
@@ -44,15 +44,17 @@ describe("CredentialTable", () => {
     expect(screen.queryByText("hunter2-secret")).not.toBeInTheDocument();
   });
 
-  it("selects a row, copies via the auto-clearing path, and toggles favorite", () => {
+  it("keeps item actions in the menu without rendering the password", () => {
     const onSelect = vi.fn();
     const onToggleFavorite = vi.fn();
+    const onTogglePin = vi.fn();
     render(
       <CredentialTable
         items={[login]}
         selectedId={null}
         onSelect={onSelect}
         onToggleFavorite={onToggleFavorite}
+        onTogglePin={onTogglePin}
         clipboardClearSeconds={10}
       />,
     );
@@ -60,8 +62,15 @@ describe("CredentialTable", () => {
     fireEvent.click(screen.getByText("GitHub"));
     expect(onSelect).toHaveBeenCalledWith("1");
 
+    expect(
+      screen.queryByRole("button", { name: "Favorite" }),
+    ).not.toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole("button", { name: "Copy password for GitHub" }),
+      screen.getByRole("button", { name: "More actions for GitHub" }),
+    );
+    const menu = screen.getByRole("menu", { name: "Actions for GitHub" });
+    fireEvent.click(
+      within(menu).getByRole("menuitem", { name: "Copy password" }),
     );
     expect(copyWithAutoClear).toHaveBeenCalledWith(
       expect.anything(),
@@ -71,7 +80,34 @@ describe("CredentialTable", () => {
     // Copying must not also select the row.
     expect(onSelect).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Favorite" }));
+    expect(screen.queryByText("hunter2-secret")).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "More actions for GitHub" }),
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Pin to top" }));
+    expect(onTogglePin).toHaveBeenCalledWith("1");
+    fireEvent.click(
+      screen.getByRole("button", { name: "More actions for GitHub" }),
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Favorite" }));
     expect(onToggleFavorite).toHaveBeenCalledWith("1");
+  });
+
+  it("sends Delete from the menu to the confirmation owner", () => {
+    const onRequestDelete = vi.fn();
+    render(
+      <CredentialTable
+        items={[login]}
+        selectedId={null}
+        onSelect={() => {}}
+        onToggleFavorite={() => {}}
+        onRequestDelete={onRequestDelete}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "More actions for GitHub" }),
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(onRequestDelete).toHaveBeenCalledWith("1");
   });
 });

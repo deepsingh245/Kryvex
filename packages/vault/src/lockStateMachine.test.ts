@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   initialLockState,
+  initializingLockState,
   isAuthenticated,
   isUnlocked,
   lockStateReducer,
@@ -12,6 +13,7 @@ const key = new Uint8Array([1, 2, 3]);
 const vaultKey = new Uint8Array([4, 5, 6]);
 
 const SIGNED_OUT: LockState = { status: "SIGNED_OUT" };
+const INITIALIZING: LockState = { status: "INITIALIZING" };
 const AUTHENTICATED_LOCKED: LockState = {
   status: "AUTHENTICATED_LOCKED",
   user,
@@ -91,8 +93,37 @@ describe("lockStateReducer — valid transitions", () => {
     );
   });
 
+  it("INITIALIZING + FIREBASE_SIGNED_IN -> AUTHENTICATED_LOCKED", () => {
+    expect(
+      lockStateReducer(INITIALIZING, { type: "FIREBASE_SIGNED_IN", user }),
+    ).toEqual(AUTHENTICATED_LOCKED);
+  });
+
+  it("INITIALIZING + FIREBASE_SIGNED_OUT -> SIGNED_OUT", () => {
+    expect(
+      lockStateReducer(INITIALIZING, { type: "FIREBASE_SIGNED_OUT" }),
+    ).toEqual(SIGNED_OUT);
+  });
+
+  it("UNLOCKED + FIREBASE_SIGNED_OUT wipes the outgoing key buffers", () => {
+    const ownKey = new Uint8Array([1, 2, 3]);
+    const ownVaultKey = new Uint8Array([4, 5, 6]);
+    lockStateReducer(
+      {
+        status: "UNLOCKED",
+        user,
+        stretchedMasterKey: ownKey,
+        vaultEncryptionKey: ownVaultKey,
+      },
+      { type: "FIREBASE_SIGNED_OUT" },
+    );
+    expect(ownKey).toEqual(new Uint8Array(3));
+    expect(ownVaultKey).toEqual(new Uint8Array(3));
+  });
+
   it("FIREBASE_SIGNED_OUT wins from every state", () => {
     for (const state of [
+      INITIALIZING,
       SIGNED_OUT,
       AUTHENTICATED_LOCKED,
       UNLOCKING,
@@ -116,7 +147,13 @@ describe("lockStateReducer — valid transitions", () => {
 
 describe("lockStateReducer — invalid transitions return the state unchanged", () => {
   it("UNLOCK_REQUESTED is a no-op outside AUTHENTICATED_LOCKED", () => {
-    for (const state of [SIGNED_OUT, UNLOCKING, UNLOCKED, LOCKING]) {
+    for (const state of [
+      INITIALIZING,
+      SIGNED_OUT,
+      UNLOCKING,
+      UNLOCKED,
+      LOCKING,
+    ]) {
       expect(lockStateReducer(state, { type: "UNLOCK_REQUESTED" })).toEqual(
         state,
       );
@@ -172,6 +209,10 @@ describe("initialLockState", () => {
   it("starts SIGNED_OUT", () => {
     expect(initialLockState).toEqual(SIGNED_OUT);
   });
+
+  it("initializingLockState starts INITIALIZING", () => {
+    expect(initializingLockState).toEqual(INITIALIZING);
+  });
 });
 
 describe("isUnlocked / isAuthenticated", () => {
@@ -187,8 +228,9 @@ describe("isUnlocked / isAuthenticated", () => {
     }
   });
 
-  it("isAuthenticated is false only for SIGNED_OUT", () => {
+  it("isAuthenticated is false only for SIGNED_OUT and INITIALIZING", () => {
     expect(isAuthenticated(SIGNED_OUT)).toBe(false);
+    expect(isAuthenticated(INITIALIZING)).toBe(false);
     for (const state of [AUTHENTICATED_LOCKED, UNLOCKING, UNLOCKED, LOCKING]) {
       expect(isAuthenticated(state)).toBe(true);
     }

@@ -10,11 +10,9 @@ export default defineConfig({
     // server-side. Test-environment-only; production clients (apps/web,
     // apps/mobile) have real IndexedDB/AsyncStorage and don't need this.
     setupFiles: ["fake-indexeddb/auto"],
-    // The first httpsCallable request to a freshly-started Functions
-    // emulator has observed cold-start latency occasionally exceeding
-    // Vitest's 5s default (the function itself consistently finishes in
-    // <50ms server-side, per its own logs) — a known Cloud Functions
-    // characteristic, not a hang. Generous but not unbounded.
-    testTimeout: 20000,
+    // End-to-end tests derive production-strength Argon2 keys and make
+    // requests through cold Auth, Firestore, and Functions emulators.
+    // Allow the slowest supported CI hosts to complete those operations.
+    testTimeout: 60000,
   },
 });

@@ -1,8 +1,44 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { LockState } from "@kryvex/vault";
 import WelcomePage from "./page";
 
+let lockState: LockState = { status: "SIGNED_OUT" };
+vi.mock("@/providers/VaultProvider", () => ({
+  useVault: () => ({ state: lockState }),
+}));
+
 describe("WelcomePage", () => {
+  beforeEach(() => {
+    lockState = { status: "SIGNED_OUT" };
+  });
+
+  it("shows Open vault instead of Sign in once the vault is unlocked", () => {
+    lockState = {
+      status: "UNLOCKED",
+      user: { uid: "1", email: "a@b.com" },
+      stretchedMasterKey: new Uint8Array(),
+      vaultEncryptionKey: new Uint8Array(),
+    };
+    render(<WelcomePage />);
+    expect(screen.getByRole("link", { name: "Open vault" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+  });
+
+  it("shows Unlock for a signed-in but locked session", () => {
+    lockState = {
+      status: "AUTHENTICATED_LOCKED",
+      user: { uid: "1", email: "a@b.com" },
+    };
+    render(<WelcomePage />);
+    expect(screen.getByRole("link", { name: "Unlock" })).toHaveAttribute(
+      "href",
+      "/unlock",
+    );
+  });
+
   it("shows the public marketing value proposition", () => {
     render(<WelcomePage />);
     expect(

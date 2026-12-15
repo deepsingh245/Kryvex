@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "expo-router";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { secureLogger } from "@kryvex/security";
+import { emailSchema } from "@kryvex/validation";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/Button";
 import { useVault } from "@/providers/VaultProvider";
@@ -16,12 +17,19 @@ export default function RecoverScreen() {
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit() {
-    if (!email.trim()) return;
+    if (submitting) return;
+    const parsed = emailSchema.safeParse(email);
+    if (!parsed.success) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    setError(null);
     setSubmitting(true);
     try {
-      await sendRecoveryEmail(email.trim());
+      await sendRecoveryEmail(parsed.data);
     } catch {
       // Never reveal whether the account exists — same posture as web.
       secureLogger.error("Failed to send recovery email");
@@ -68,6 +76,7 @@ export default function RecoverScreen() {
         value={email}
         onChangeText={setEmail}
       />
+      {error && <Text style={styles.error}>{error}</Text>}
       <Button
         variant="primary"
         onPress={() => void handleSubmit()}
@@ -96,6 +105,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     padding: 10,
   },
+  error: { color: "#dc2626", fontSize: 14 },
   primaryLink: {
     textAlign: "center",
     color: "#111827",

@@ -9,8 +9,12 @@ import { Button } from "@kryvex/ui";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { BiometricUnlockButton } from "@/components/auth/BiometricUnlockButton";
+import { KdfProgress } from "@/components/auth/KdfProgress";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { hasBiometricEnrollment } from "@/lib/biometric";
+import { prewarmKdfWorker } from "@/lib/kdfClient";
+import { nextFromLocation, withNextParam } from "@/lib/nextPath";
+import { unlockErrorMessage } from "@/lib/unlockMessages";
 import { useVault } from "@/providers/VaultProvider";
 
 /**
@@ -19,21 +23,28 @@ import { useVault } from "@/providers/VaultProvider";
  * redirect logic is unchanged from the previous implementation.
  */
 export default function UnlockPage() {
-  const { state, unlock, unlockWithBiometric } = useVault();
+  const { state, unlock, unlockWithBiometric, signOut } = useVault();
   const router = useRouter();
   const [masterPassword, setMasterPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [biometricEnrolled, setBiometricEnrolled] = useState(false);
   const [biometricBusy, setBiometricBusy] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const uid =
     state.status === "AUTHENTICATED_LOCKED" || state.status === "UNLOCKING"
       ? state.user.uid
       : null;
 
   useEffect(() => {
-    if (state.status === "SIGNED_OUT") router.replace("/sign-in");
-    if (state.status === "UNLOCKED") router.replace("/");
+    prewarmKdfWorker();
+  }, []);
+
+  useEffect(() => {
+    if (state.status === "SIGNED_OUT") {
+      router.replace(withNextParam("/sign-in", nextFromLocation()));
+    }
+    if (state.status === "UNLOCKED") router.replace(nextFromLocation());
   }, [state.status, router]);
 
   useEffect(() => {
@@ -52,7 +63,7 @@ export default function UnlockPage() {
     setBiometricBusy(true);
     try {
       await unlockWithBiometric();
-      router.push("/");
+      router.replace(nextFromLocation());
     } catch {
       secureLogger.error("Biometric unlock failed");
       setError("Biometric unlock failed. Use your master password instead.");
@@ -63,14 +74,20 @@ export default function UnlockPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
+    if (!masterPassword.trim()) {
+      setError("Enter your master password.");
+      return;
+    }
     setSubmitting(true);
+    setProgress(null);
     try {
-      await unlock(masterPassword);
-      router.push("/");
-    } catch {
+      await unlock(masterPassword, setProgress);
+      router.replace(nextFromLocation());
+    } catch (err) {
       secureLogger.error("Unlock failed");
-      setError("Incorrect master password.");
+      setError(unlockErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -113,6 +130,8 @@ export default function UnlockPage() {
             {submitting ? "Unlocking…" : "Unlock"}
           </Button>
 
+          {submitting && <KdfProgress progress={progress} />}
+
           <Link
             href="/recover"
             className="text-center text-sm text-text-secondary underline-offset-4 transition-colors hover:text-foreground hover:underline"
@@ -128,6 +147,18 @@ export default function UnlockPage() {
               />
             </div>
           )}
+
+          {/* The only way off a locked session on a shared device; same
+              hardened signOut as Settings. The effect above then routes to
+              /sign-in. */}
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            disabled={submitting}
+            className="mx-auto min-h-11 rounded-md px-3 text-sm text-text-secondary underline-offset-4 transition-colors hover:text-foreground hover:underline"
+          >
+            Use a different account
+          </button>
         </form>
       </AuthCard>
     </AuthPageShell>

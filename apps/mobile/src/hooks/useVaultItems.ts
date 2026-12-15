@@ -32,6 +32,7 @@ import {
   initialItemCacheState,
   itemCacheReducer,
   reencryptItemContent,
+  withPasswordChangeDate,
   type DecryptedVaultItem,
 } from "@kryvex/vault";
 import {
@@ -390,6 +391,7 @@ export function useVaultItems(): UseVaultItemsResult {
     async createItem(type, content, attachmentRefs = [], presetId) {
       const { uid, vaultEncryptionKey } = requireUnlocked();
       const id = presetId ?? newItemId();
+      content = withPasswordChangeDate(undefined, content);
       const { wrappedItemKey, encryptedData } = encryptItemContent(
         vaultEncryptionKey,
         content,
@@ -419,6 +421,10 @@ export function useVaultItems(): UseVaultItemsResult {
       const { uid, vaultEncryptionKey } = requireUnlocked();
       const existing = cache.items.find((i) => i.id === id);
       if (!existing) throw new Error("Item not found.");
+      content = withPasswordChangeDate(
+        existing.decryptFailed ? undefined : existing.content,
+        content,
+      );
       const { encryptedData } = reencryptItemContent(
         vaultEncryptionKey,
         existing.wrappedItemKey,

@@ -41,6 +41,8 @@ export async function deriveKdfMaterial(
   masterPassword: string,
   salt: Uint8Array,
   params: KdfParams,
+  /** Reports 0..1 completion; purely informational, never sees key material. */
+  onProgress?: (progress: number) => void,
 ): Promise<{ masterKey: Uint8Array }> {
   const masterKey = await argon2idAsync(masterPassword, salt, {
     t: params.iterations,
@@ -49,6 +51,7 @@ export async function deriveKdfMaterial(
     version: params.version,
     dkLen: 32,
     asyncTick: 10,
+    ...(onProgress ? { onProgress } : {}),
   });
   return { masterKey };
 }
@@ -58,6 +61,32 @@ export async function deriveKdfMaterial(
 const STRETCH_INFO = new TextEncoder().encode("kryvex-stretch-v1");
 const AUTH_INFO = new TextEncoder().encode("kryvex-firebase-auth-v1");
 const BIOMETRIC_INFO = new TextEncoder().encode("kryvex-biometric-wrap-v1");
+const BACKUP_INFO = new TextEncoder().encode("kryvex-backup-v1");
+
+/** Password-scoped backup key, domain-separated from auth and vault keys. */
+export async function deriveBackupKey(
+  password: string,
+  salt: Uint8Array,
+  params: KdfParams = DEFAULT_KDF_PARAMS,
+): Promise<Uint8Array> {
+  if (
+    params.memoryKiB < DEFAULT_KDF_PARAMS.memoryKiB ||
+    params.iterations < DEFAULT_KDF_PARAMS.iterations ||
+    params.parallelism < 1 ||
+    params.version !== DEFAULT_KDF_PARAMS.version ||
+    params.memoryKiB > 262144 ||
+    params.iterations > 10 ||
+    params.parallelism > 4
+  ) {
+    throw new Error("Unsupported backup KDF parameters.");
+  }
+  const { masterKey } = await deriveKdfMaterial(password, salt, params);
+  try {
+    return hkdf(sha256, masterKey, undefined, BACKUP_INFO, 32);
+  } finally {
+    wipeBytes(masterKey);
+  }
+}
 
 export interface AuthAndStretchedKey {
   /** Hex-encoded — sent to Firebase Auth as the account "password." Never the master password itself. */

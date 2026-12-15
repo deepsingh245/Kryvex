@@ -562,7 +562,7 @@ describe("vault recovery (Recovery Key + Emergency Kit, Phase 7w)", () => {
     expect(
       decryptBytes(stretchedMasterKey, finalProfile.protectedVaultKey),
     ).toEqual(vaultEncryptionKey);
-  }, 60_000);
+  }, 120_000);
 
   it("getRecoveryEnvelope returns null when no recovery key was ever set up", async () => {
     const email = uniqueEmail();

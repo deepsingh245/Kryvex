@@ -24,6 +24,41 @@ the master prompt this project was scoped from).
 
 ## 2. Architecture
 
+Unlock and recovery email forms validate required input locally before invoking vault or Firebase operations on web and mobile.
+
+The transparent brand mark has separate light and dark assets across web,
+mobile, and extension. Dark surfaces use the supplied silver-and-blue mark
+without a filter or backing tile; see `KRYVEX_UI_README.md` §3.
+The web dashboard table groups its row actions in a three-dot menu and uses
+the existing confirmed soft-delete flow for Delete; see
+`docs/ARCHITECTURE.md` §5.
+Optional 180-day saved-password reminders are calculated only after unlock
+from encrypted login/email content. The profile stores an opt-in boolean
+(absent means off); see `docs/DATA_MODEL.md` §2 and §4.
+Custom sidebar groups and category/tag links are encrypted under the vault key
+in the profile, synced by revision, available on web and native mobile, and
+included in encrypted backups. Web editing is inline in the sidebar, with
+drag handles, automatic saves, Undo for removal, and separate display labels.
+Sidebar, vault-item, and account actions use one floating menu pattern;
+sidebar Add opens a floating form. Settings and Profile have desktop section
+rails and compact phone navigation.
+Web item forms suggest existing decrypted vault tags, and date fields use a
+themed calendar with typed ISO dates. The dashboard detail pane omits the pin
+button; pinning remains in item action menus.
+Dashboard filter chips and tag suggestions reflect the active sidebar context;
+tag-view chips retain the tag filter, and the chip scroller uses theme colors.
+The web item detail route uses a wide content panel with a metadata/action rail
+on desktop and a single column on smaller screens.
+The root emulator scripts seed a local-only encrypted demo account with one
+sample of every item type, persist its snapshot, and reset only that account;
+the web demo launch uses a separate emulator environment file. See
+`docs/DEVELOPMENT.md` §4.
+Profile name and contact phone are encrypted under the VEK; verified email
+changes use Firebase Auth. Master-password changes stage a new wrapped VEK
+and KDF salt before changing the derived Auth secret; the credential epoch
+invalidates biometrics after devices sync. See `docs/ARCHITECTURE.md` §5,
+`docs/DATA_MODEL.md` §4, and `docs/CRYPTOGRAPHIC_ARCHITECTURE.md` §4.
+
 See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for the system diagram,
 client lock state machine, end-to-end data flow, and monorepo rationale.
 
@@ -183,6 +218,39 @@ build spec §18.
 | App Check enforcement stays off for extension-required flows until Chrome extensions have a supported attestation strategy or explicit reviewed exception | The existing reCAPTCHA design is web-page-specific; blindly enforcing it would break the extension without proving the extension client is genuine | docs/DEPLOYMENT.md, apps/extension/PRIVACY.md |
 | Dense list view generalized from Email/Login to every category except the Files bucket (image/pdf/file), via one field-config-driven `TypeDenseList`; secret fields stay masked behind `SecretField` reveal and keep clipboard auto-clear | Same friction as the Email case applied to every type; driving it from `ITEM_TYPE_FIELD_CONFIG` avoids a bespoke list per type. Attachments have nothing copyable inline | apps/web/src/components/vault/TypeDenseList.tsx, (vault)/page.tsx |
 | Add/Edit form regrouped into "Details" and "Organize" sections with a sticky Save/Cancel bar and an in-memory "Unsaved changes" hint; Edit moved to the Item Detail header, Delete left alone at the bottom | Old form put Tags above the real fields and Save at the very end of long forms; Edit and Delete shared equal weight side by side | packages/ui/src/components/ItemForm.tsx, item/[id]/page.tsx, item/[id]/edit/page.tsx |
+| Web lock state starts at a new `INITIALIZING` status (`initializingLockState`); route gates wait instead of treating the first render as signed out. Mobile keeps `SIGNED_OUT` as its initial state | Firebase restores a session asynchronously; the old SIGNED_OUT start bounced every refresh of a vault page to the public site | packages/vault/src/lockStateMachine.ts, apps/web (vault)/layout.tsx |
+| `FIREBASE_SIGNED_OUT` wipes key buffers in the reducer; web `signOut()` also clears pending unlock key, KDF/profile prefetch, settings, biometric envelope and the account's encrypted IndexedDB item cache | Every sign-out path (button, revoked session, other tab) must clear key material; shared-device safety for the ciphertext cache | lockStateMachine.ts, apps/web/src/providers/VaultProvider.tsx |
+| Argon2id runs in a Web Worker with progress reporting (same @noble/hashes implementation and parameters, main-thread fallback); KDF params prefetched on email blur; unlock reuses a profile read started at lock time | Measured Argon2 at 2.4-4.7 s per run on desktop; the UI froze for that long. A worker can't make it faster but keeps the app responsive; WASM Argon2 deferred (new crypto dependency) | apps/web/src/workers/kdf.worker.ts, src/lib/kdfClient.ts, docs/DEVELOPMENT.md 7a |
+| Auth redirects carry `?next=`, validated same-origin/path-only and never an auth page; signed-out vault visits go to `/sign-in` (not `/welcome`) | Return users to where they were after a session ends; `next` is attacker-controllable so open redirects must be impossible | apps/web/src/lib/nextPath.ts |
+| Vault list layout (All at once / One by one) persists per device in localStorage key `kryvex-vault-view` | Non-sensitive UI preference that must be readable synchronously before first render (no flicker); no backend change needed | apps/web/src/hooks/useVaultViewPreference.ts |
+| Installed-PWA shell: viewport-fit=cover, single theme-color meta retargeted to the resolved theme, safe-area insets, bottom tab bar, maskable icons, app-shell service worker that only caches same-origin static assets and an offline page (never Firebase/API/vault traffic) | Native-feeling Android PWA with system bars matching the theme, without caching anything that could carry vault data | apps/web/public/{sw.js,manifest.webmanifest}, src/app/layout.tsx |
+| `settings.lockOnBackground` (optional, absent = true): Settings > Security toggle for locking when the app/tab is hidden; saved immediately. When off, the inactivity timeout is still enforced by wall-clock on return | Users asked to choose; default unchanged (lock). Phones freeze timers in hidden pages, so turning it off must not mean "never auto-locks" | packages/types + validation userProfile, apps/web VaultProvider + settings |
+| Add/Edit item form has a desktop layout at lg+: two-column fields, sticky side panel with summary + Save/Cancel, Ctrl/Cmd+S. Phones/tablets keep the stacked form. One ItemForm (`layout` prop), not a second form | Desktop edit looked like a stretched phone screen; one implementation keeps validation/submit identical across layouts | packages/ui ItemForm.tsx, apps/web item/[id]/edit, item/new |
+| Mobile visual style kept calm: neutral icon tiles (no per-type colors/gradients), standard radii, no added shadows, semibold titles; layout, icons and fixes from the mobile pass retained | Feedback: the first pass looked too playful for a password manager | apps/web components, packages/ui primitives |
+
+**December 2026 reminder decision:** The optional 180-day reminder adds an
+encrypted date-only `passwordChangedOn` field to login/email content and a
+server-visible `passwordChangeRemindersEnabled` profile preference (absent is
+off). Web and mobile calculate due items only after unlock; the extension
+updates the date when it saves a changed login password. No server scheduler,
+push channel, or plaintext vault metadata is introduced.
+
+**December 2026 sidebar decision:** Sidebar groups and tag links live in one
+VEK-encrypted profile envelope with a plaintext revision number. Missing data
+uses the built-in category layout. Transactional compare-and-swap writes make
+concurrent edits visible to the user. Editing navigation never rewrites item
+tags. The encrypted backup manifest contains the layout for portable restore.
+
+**December 2026 account and sidebar decision:** Sidebar links gained an
+optional encrypted display label, so renaming does not change a category or
+tag filter. Name and contact phone use a separate VEK-encrypted profile
+envelope with a revision. Email changes require Firebase verification. A
+master-password change stages new KDF parameters and a password-wrapped VEK
+alongside the existing ones until Firebase Auth accepts the new derived
+secret; prelogin exposes only both KDF parameter sets during this interval.
+Promotion increments a server-visible credential epoch, which locks online
+clients and invalidates biometric enrollments. The server never receives
+plaintext profile details, the master password, or the VEK.
 
 ## 13. Known limitations
 
@@ -1047,3 +1115,30 @@ category except the Files bucket (images/PDFs/files), replacing the separate
 Login/Email dense lists with one `TypeDenseList`; the Add/Edit item form is
 sectioned with a sticky action bar; Item Detail's Edit action moved into the
 header. No data-model, crypto, sync, or Firestore change.
+
+Mobile/PWA pass (Nov 2026): web gained an `INITIALIZING` lock state (no
+more refresh bounce), validated return-to-page after sign-in/unlock, a
+hardened Log Out (also in Settings), a persisted vault layout preference,
+Edit on every All-at-once card, a native-style phone shell (header order
+menu/logo/theme, bottom tab bar, safe areas, theme-matched system bars),
+an app-shell service worker, and redesigned vault/detail/generator/
+settings screens. Login: Argon2 moved to a Web Worker with progress and
+KDF params are prefetched; numbers and the WASM recommendation are in
+`docs/DEVELOPMENT.md` §7a. No data-model, Firestore rules or KDF parameter
+change.
+
+Import/backup and pin pass (Dec 2026): the web vault now previews Chrome,
+Firefox, Bitwarden and 1Password CSV exports, detects likely matches, and lets
+the user skip or import a copy. A versioned `.kryvex` ZIP backup exports and
+restores active items and attachments; its manifest and file entries are
+encrypted in the browser using a separate backup password (Argon2id, HKDF
+domain `kryvex-backup-v1`, AES-256-GCM). New records are re-encrypted for the
+destination vault with fresh IDs. `ItemContentBase.pinned` is encrypted,
+optional and defaults false; web provides Pin/Unpin, and mobile honors the
+synced pinned-first order. This adds no server plaintext capability or
+Firestore collection change. See `docs/DATA_MODEL.md` and
+`docs/CRYPTOGRAPHIC_ARCHITECTURE.md` §12.
+
+Decisions: pin state remains inside encrypted item content rather than adding
+a plaintext envelope field; backups use a separately chosen password and a
+distinct HKDF domain, never the Firebase Auth secret or a server-held key.

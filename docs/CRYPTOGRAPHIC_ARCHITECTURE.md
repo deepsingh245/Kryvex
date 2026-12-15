@@ -172,6 +172,27 @@ Firebase session persisted but the in-memory key was lost) read
 instead of calling `getKdfParams` again — there's no reason to hit the
 unauthenticated endpoint once already signed in.
 
+### 4.2 Master-password change
+
+An unlocked client re-verifies the current master password against the
+password-wrapped VEK and reauthenticates to Firebase with the derived Auth
+secret. It derives a new secret and wrapping key from the new password and a
+fresh salt, then stores a temporary `pendingCredentialChange` containing only
+the new salt, KDF parameters, and wrapped VEK. After Firebase accepts the new
+Auth secret, the client promotes the pending fields and increments
+`credentialEpoch`. The VEK and recovery-key envelope do not change.
+
+Until promotion, prelogin returns both old and pending KDF parameters. A
+successful sign-in with the new secret promotes the pending fields; a
+successful sign-in with the old secret discards the pending fields. This
+recovers from an interrupted or ambiguous Auth update without server access
+to plaintext keys. A signed-in device also reauthenticates the matching
+credential before resolving a pending change during password unlock; it
+never promotes a pending wrap based on local decryption alone. A profile
+listener locks other online sessions when the
+epoch changes, and each device checks the epoch before biometric unlock.
+Offline devices can only observe the change when they reconnect.
+
 ## 5. What the server can and cannot see
 
 | Data                                                | Server sees                                        |
@@ -323,3 +344,24 @@ unlock was enabled, treat the device as untrusted going forward.
   fails, no plaintext returned.
 - Invalid/unknown envelope version → rejected, not best-effort parsed.
 - Argon2id determinism: same password + salt + params → same Master Key.
+
+## 12. Portable encrypted backups (web)
+
+The `.kryvex` file is a ZIP container, not ZIP encryption. `header.json`
+contains only format version 1, a fresh 16-byte random salt and Argon2id
+parameters. The backup password goes through the existing Argon2id policy;
+HKDF-SHA-256 with the distinct `kryvex-backup-v1` info string derives a
+32-byte backup key. `manifest.enc` is AES-256-GCM encrypted under that key and
+contains item content, favorites and attachment metadata. Each `files/N.bin`
+entry is separately AES-256-GCM encrypted with a fresh nonce under the same
+key. No plaintext vault key or attachment data is placed in the ZIP.
+
+Import rejects weak or excessive KDF parameters, unknown versions, unexpected
+ZIP entries, oversized files, malformed records and AEAD failures before any
+vault writes. Restore uses the existing client-side item/attachment encryption
+path with new IDs and the destination vault key. The backup password is never
+stored or sent to Firebase. Losing it makes the backup unrecoverable.
+The browser flow streams directly to disk when native file saving is available;
+the in-memory download fallback caps archives at 250 MB. Import accepts files
+up to 2 GB. Individual attachments remain capped at 50 MB and the encrypted
+manifest's plaintext at 20 MB.

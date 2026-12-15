@@ -68,6 +68,11 @@ export function ItemForm({
   submitting,
 }: ItemFormProps) {
   const [title, setTitle] = useState(initialContent?.title ?? "");
+  const [passwordChangedOn, setPasswordChangedOn] = useState(
+    initialContent?.type === "login" || initialContent?.type === "email"
+      ? (initialContent.passwordChangedOn ?? "")
+      : "",
+  );
   const [tags, setTags] = useState<string[]>(initialContent?.tags ?? []);
   const [notes, setNotes] = useState(initialContent?.notes ?? "");
   const [customFields, setCustomFields] = useState<CustomField[]>(
@@ -100,6 +105,9 @@ export function ItemForm({
       notes: notes || undefined,
       customFields,
       ...fixedFields,
+      ...(type === "login" || type === "email"
+        ? { passwordChangedOn: passwordChangedOn || undefined }
+        : {}),
     };
 
     const parsed = itemContentSchema.safeParse(candidate);
@@ -258,6 +266,14 @@ export function ItemForm({
       />
 
       {config.map((field) => renderFixedField(field))}
+
+      {(type === "login" || type === "email") && (
+        <DateField
+          label="Password last changed (optional)"
+          value={passwordChangedOn}
+          onChange={setPasswordChangedOn}
+        />
+      )}
 
       <CustomFieldsEditor fields={customFields} onChange={setCustomFields} />
 

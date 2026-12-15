@@ -3,6 +3,7 @@ import {
   initialItemCacheState,
   itemCacheReducer,
   selectVisibleItems,
+  sortPinnedItems,
   type DecryptedVaultItem,
   type ItemCacheState,
 } from "./itemCacheReducer";
@@ -190,5 +191,28 @@ describe("selectVisibleItems", () => {
       items: [decryptFailedItem({ id: "1" })],
     };
     expect(selectVisibleItems(state, { tagFilter: "work" })).toHaveLength(0);
+  });
+
+  it("sorts encrypted pin flags before the secondary order without mutating input", () => {
+    const plain = loginItem({ id: "plain" });
+    const pinned = loginItem({
+      id: "pinned",
+      content: {
+        type: "login",
+        title: "Pinned",
+        tags: [],
+        customFields: [],
+        username: "u",
+        password: "p",
+        websites: [],
+        pinned: true,
+      },
+    });
+    const input = [plain, pinned];
+    expect(sortPinnedItems(input).map((item) => item.id)).toEqual([
+      "pinned",
+      "plain",
+    ]);
+    expect(input.map((item) => item.id)).toEqual(["plain", "pinned"]);
   });
 });

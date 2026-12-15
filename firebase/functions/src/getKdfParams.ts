@@ -24,6 +24,10 @@ interface GetKdfParamsRequest {
 interface GetKdfParamsResponse {
   kdfSalt: string;
   kdfParams: UserProfileDocument["kdfParams"];
+  pendingCredentialChange?: {
+    kdfSalt: string;
+    kdfParams: UserProfileDocument["kdfParams"];
+  };
 }
 
 // Exported for unit testing only — the full onCall behavior (Admin SDK
@@ -69,6 +73,17 @@ export const getKdfParams = onCall<GetKdfParamsRequest>(
     if (!snap.exists) return null; // mid-signup edge case
 
     const data = snap.data() as UserProfileDocument;
-    return { kdfSalt: data.kdfSalt, kdfParams: data.kdfParams };
+    return {
+      kdfSalt: data.kdfSalt,
+      kdfParams: data.kdfParams,
+      ...(data.pendingCredentialChange
+        ? {
+            pendingCredentialChange: {
+              kdfSalt: data.pendingCredentialChange.kdfSalt,
+              kdfParams: data.pendingCredentialChange.kdfParams,
+            },
+          }
+        : {}),
+    };
   },
 );

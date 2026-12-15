@@ -20,6 +20,12 @@ vi.mock("@/hooks/useVaultItems", () => ({
   useVaultItems: vi.fn(),
 }));
 
+let desktop = false;
+vi.mock("@/hooks/useMediaQuery", () => ({
+  useIsDesktopUp: () => desktop,
+  useIsTabletUp: () => desktop,
+}));
+
 const mockedUseVault = vi.mocked(useVault);
 const mockedUseVaultItems = vi.mocked(useVaultItems);
 
@@ -72,6 +78,8 @@ describe("EditItemPage", () => {
       unlockWithBiometric: vi.fn(),
       enableBiometric: vi.fn(),
       disableBiometric: vi.fn(),
+      signedOutExplicitly: false,
+      prefetchKdfParams: vi.fn(),
     });
     mockedUseVaultItems.mockReturnValue({
       items: [loginItem()],
@@ -80,6 +88,7 @@ describe("EditItemPage", () => {
       createItem: vi.fn(),
       updateItem,
       toggleFavorite: vi.fn(),
+      togglePin: vi.fn(),
       softDeleteItem: vi.fn(),
       isOnline: true,
       conflicts: [],
@@ -142,6 +151,8 @@ describe("EditItemPage", () => {
       unlockWithBiometric: vi.fn(),
       enableBiometric: vi.fn(),
       disableBiometric: vi.fn(),
+      signedOutExplicitly: false,
+      prefetchKdfParams: vi.fn(),
     });
     mockedUseVaultItems.mockReturnValue({
       items: [imageItem],
@@ -150,6 +161,7 @@ describe("EditItemPage", () => {
       createItem: vi.fn(),
       updateItem,
       toggleFavorite: vi.fn(),
+      togglePin: vi.fn(),
       softDeleteItem: vi.fn(),
       isOnline: true,
       conflicts: [],
@@ -177,6 +189,60 @@ describe("EditItemPage", () => {
     });
   });
 
+  it("uses the desktop layout on large screens (breadcrumb, side panel, Ctrl+S)", async () => {
+    desktop = true;
+    const updateItem = vi.fn().mockResolvedValue(undefined);
+    mockedUseVault.mockReturnValue({
+      state: UNLOCKED_STATE,
+      signUp: vi.fn(),
+      signIn: vi.fn(),
+      unlock: vi.fn(),
+      lock: vi.fn(),
+      recoverVault: vi.fn(),
+      settings: undefined,
+      updateSettings: vi.fn(),
+      signOut: vi.fn(),
+      unlockWithBiometric: vi.fn(),
+      enableBiometric: vi.fn(),
+      disableBiometric: vi.fn(),
+      signedOutExplicitly: false,
+      prefetchKdfParams: vi.fn(),
+    });
+    mockedUseVaultItems.mockReturnValue({
+      items: [loginItem()],
+      loading: false,
+      loadError: null,
+      createItem: vi.fn(),
+      updateItem,
+      toggleFavorite: vi.fn(),
+      togglePin: vi.fn(),
+      softDeleteItem: vi.fn(),
+      isOnline: true,
+      conflicts: [],
+      resolveConflict: vi.fn(),
+      importExternalConflict: vi.fn(),
+    });
+
+    render(<EditItemPage />);
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(crumbs).toHaveTextContent("Vault");
+    expect(crumbs).toHaveTextContent("GitHub");
+    expect(
+      screen.getByText(
+        "Changes are encrypted on this device before they sync.",
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "s", ctrlKey: true });
+    await vi.waitFor(() =>
+      expect(updateItem).toHaveBeenCalledWith(
+        "item1",
+        expect.objectContaining({ title: "GitHub" }),
+      ),
+    );
+    desktop = false;
+  });
+
   it("shows not-found for an unknown id", () => {
     mockedUseVault.mockReturnValue({
       state: UNLOCKED_STATE,
@@ -191,6 +257,8 @@ describe("EditItemPage", () => {
       unlockWithBiometric: vi.fn(),
       enableBiometric: vi.fn(),
       disableBiometric: vi.fn(),
+      signedOutExplicitly: false,
+      prefetchKdfParams: vi.fn(),
     });
     mockedUseVaultItems.mockReturnValue({
       items: [],
@@ -199,6 +267,7 @@ describe("EditItemPage", () => {
       createItem: vi.fn(),
       updateItem: vi.fn(),
       toggleFavorite: vi.fn(),
+      togglePin: vi.fn(),
       softDeleteItem: vi.fn(),
       isOnline: true,
       conflicts: [],
