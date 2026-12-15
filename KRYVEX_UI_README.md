@@ -73,6 +73,10 @@ Supporting idea:
 
 # 3. Logo Direction
 
+Landing page product images are captures of the current web vault using the
+local seeded demo account. Keep desktop and phone captures in both themes in
+`apps/web/public/marketing/`; never capture a real account for marketing.
+
 The approved Kryvex identity uses the supplied geometric vault/cube symbol
 with navy and electric-blue facets, paired with the uppercase **KRYVEX**
 wordmark.
