@@ -216,12 +216,21 @@ export function MarketingHome() {
             <div className="relative min-w-0">
               <Image
                 src="/marketing/kryvex-vault-hero.png"
-                alt="Kryvex vault showing searchable credentials and a masked password"
+                alt="Current Kryvex desktop vault with items, filters, and a masked API key"
                 width={1536}
-                height={1024}
+                height={960}
                 priority
                 sizes="(max-width: 1024px) 100vw, 58vw"
-                className="h-auto w-full rounded-3xl border border-border object-cover object-center shadow-lg"
+                className="h-auto w-full rounded-3xl border border-border shadow-lg dark:hidden"
+              />
+              <Image
+                src="/marketing/kryvex-vault-hero-dark.png"
+                alt="Current Kryvex desktop vault in dark mode"
+                width={1536}
+                height={960}
+                priority
+                sizes="(max-width: 1024px) 100vw, 58vw"
+                className="hidden h-auto w-full rounded-3xl border border-border shadow-lg dark:block"
               />
             </div>
           </div>
@@ -353,14 +362,26 @@ export function MarketingHome() {
                   Use the web vault today. Native mobile apps are in progress,
                   built on the same encrypted data model.
                 </p>
-                <Image
-                  src="/marketing/kryvex-cross-device.png"
-                  alt="Kryvex vault adapted for desktop, tablet and phone"
-                  width={1536}
-                  height={1024}
-                  sizes="(max-width: 1024px) 100vw, 33vw"
-                  className="mt-6 h-auto w-full rounded-2xl border border-border object-cover shadow-sm"
-                />
+                <div className="mt-6 flex h-80 items-start justify-center overflow-hidden rounded-2xl border border-border bg-surface-2 pt-5 shadow-sm">
+                  <div className="w-44 overflow-hidden rounded-t-2xl border-x border-t border-border-strong shadow-lg">
+                    <Image
+                      src="/marketing/kryvex-vault-mobile.png"
+                      alt="Current Kryvex vault on a phone"
+                      width={390}
+                      height={844}
+                      sizes="176px"
+                      className="h-auto w-full dark:hidden"
+                    />
+                    <Image
+                      src="/marketing/kryvex-vault-mobile-dark.png"
+                      alt="Current Kryvex vault on a phone in dark mode"
+                      width={390}
+                      height={844}
+                      sizes="176px"
+                      className="hidden h-auto w-full dark:block"
+                    />
+                  </div>
+                </div>
               </article>
             </div>
           </div>

@@ -29,6 +29,9 @@ Unlock and recovery email forms validate required input locally before invoking 
 The transparent brand mark has separate light and dark assets across web,
 mobile, and extension. Dark surfaces use the supplied silver-and-blue mark
 without a filter or backing tile; see `KRYVEX_UI_README.md` §3.
+The web landing page shows real desktop and phone captures of the seeded demo
+vault in light and dark themes. The captures contain only fake data.
+
 The web dashboard table groups its row actions in a three-dot menu and uses
 the existing confirmed soft-delete flow for Delete; see
 `docs/ARCHITECTURE.md` §5.
