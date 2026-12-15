@@ -36,7 +36,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { cn } from "@kryvex/ui";
+import { cn, Select } from "@kryvex/ui";
 import {
   FloatingMenu,
   FLOATING_MENU_ITEM,
@@ -172,11 +172,11 @@ function RowActions({
             value={name}
             maxLength={kind === "group" ? 60 : 100}
             onChange={(event) => setName(event.target.value)}
-            className="min-w-0 flex-1 rounded border border-border bg-background px-2 py-1 text-foreground"
+            className="min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-2 py-1.5 text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/40"
           />
           <button
             type="submit"
-            className="rounded bg-primary px-2 text-primary-foreground"
+            className="rounded-md bg-primary px-3 py-1.5 font-medium text-primary-foreground hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Save
           </button>
@@ -609,18 +609,18 @@ export function InlineSidebarEditor({ onDone }: { onDone: () => void }) {
           {adding && (
             <div className="space-y-2 border-t border-border p-2">
               {adding === "category" ? (
-                <select
+                <Select
                   aria-label="Category"
                   value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  className="w-full rounded border border-border bg-background p-2 text-foreground"
+                  onChange={setNewName}
+                  className="h-10"
                 >
                   {SIDEBAR_CATEGORIES.map((category) => (
                     <option key={category} value={category}>
                       {CATEGORY_LABELS[category]}
                     </option>
                   ))}
-                </select>
+                </Select>
               ) : (
                 <input
                   aria-label={adding === "group" ? "Group name" : "Tag name"}
@@ -635,7 +635,7 @@ export function InlineSidebarEditor({ onDone }: { onDone: () => void }) {
                   placeholder={
                     adding === "group" ? "Group name" : "Existing or new tag"
                   }
-                  className="w-full rounded border border-border bg-background p-2 text-foreground"
+                  className="w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-foreground outline-none placeholder:text-text-muted focus:border-primary focus:ring-2 focus:ring-primary/40"
                 />
               )}
               {adding === "tag" && tagPickerOpen && tags.length > 0 && (
@@ -669,11 +669,11 @@ export function InlineSidebarEditor({ onDone }: { onDone: () => void }) {
                 </div>
               )}
               {adding !== "group" && (
-                <select
+                <Select
                   aria-label="Place in group"
                   value={targetGroup}
-                  onChange={(e) => setTargetGroup(e.target.value)}
-                  className="w-full rounded border border-border bg-background p-2 text-foreground"
+                  onChange={setTargetGroup}
+                  className="h-10"
                 >
                   <option value="root">Quick access</option>
                   {layout.groups.map((group) => (
@@ -681,7 +681,7 @@ export function InlineSidebarEditor({ onDone }: { onDone: () => void }) {
                       {group.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
               <div className="flex gap-2">
                 <button

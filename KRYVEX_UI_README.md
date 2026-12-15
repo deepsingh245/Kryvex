@@ -613,6 +613,12 @@ Mobile:
 
 - top bar
 - bottom navigation where appropriate
+
+Sidebar category and group pickers, rename controls, and item date calendars
+use themed floating surfaces in light and dark mode. Web item tag fields
+suggest matching tags from decrypted vault items while allowing new tags.
+The dashboard detail card omits a pin button; pinning remains in item menus.
+
 - sheets/drawers for secondary navigation
 
 **As built (web, below `md`):**

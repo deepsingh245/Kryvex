@@ -43,6 +43,7 @@ export interface ItemFormProps {
   layout?: "stacked" | "desktop";
   /** Desktop only: summary content shown above the actions in the side panel. */
   aside?: ReactNode;
+  existingTags?: string[];
 }
 
 // Field kinds that need the full row in the desktop two-column grid.
@@ -103,6 +104,7 @@ export function ItemForm({
   submitError,
   layout = "stacked",
   aside,
+  existingTags = [],
 }: ItemFormProps) {
   const desktop = layout === "desktop";
   const formRef = useRef<HTMLFormElement>(null);
@@ -456,6 +458,7 @@ export function ItemForm({
           label="Tags"
           values={tags}
           onChange={setTags}
+          suggestions={existingTags}
           placeholder="Add a tag and press Enter"
         />
       )}

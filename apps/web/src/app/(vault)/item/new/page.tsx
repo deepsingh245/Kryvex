@@ -80,7 +80,14 @@ export default function NewItemPage() {
     ...sidebarLayout.groups.flatMap((group) => group.links),
   ].find((link) => link.id === viewId);
   const tagParam = savedLink?.kind === "tag" ? savedLink.value : undefined;
-  const { createItem } = useVaultItems();
+  const { createItem, items } = useVaultItems();
+  const existingTags = [
+    ...new Set(
+      items.flatMap((item) =>
+        !item.deleted && !item.decryptFailed ? item.content.tags : [],
+      ),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
   const isDesktop = useIsDesktopUp();
   const createAttachment = useCreateAttachment();
   const [selectedType, setSelectedType] = useState<ItemType | null>(() =>
@@ -262,6 +269,7 @@ export default function NewItemPage() {
       ) : (
         <ItemForm
           type={selectedType}
+          existingTags={existingTags}
           onSubmit={(content) => void handleSubmit(content)}
           onCancel={() =>
             skippedPicker ? router.push(backHref) : setSelectedType(null)

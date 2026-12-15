@@ -413,18 +413,28 @@ export default function ImportPage() {
           Kryvex backup. Files are read in this browser. CSV exports contain
           plaintext passwords; delete the original CSV when finished.
         </p>
-        <Input
-          type="file"
-          accept=".csv,.kryvex"
-          aria-label="Import file"
-          onChange={(e) => {
-            setArchive(null);
-            setRestoreSidebar(false);
-            setFile(e.target.files?.[0] ?? null);
-            setPreview([]);
-            setResult(null);
-          }}
-        />
+        <label className="relative flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-md border border-border-strong bg-surface px-3.5 text-sm text-foreground shadow-sm transition-colors hover:border-primary hover:bg-surface-2 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/40">
+          <Upload
+            className="h-4 w-4 shrink-0 text-text-secondary"
+            aria-hidden="true"
+          />
+          <span className="min-w-0 truncate text-left">
+            {file ? file.name : "Choose a CSV or Kryvex backup"}
+          </span>
+          <input
+            type="file"
+            accept=".csv,.kryvex"
+            aria-label="Import file"
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            onChange={(e) => {
+              setArchive(null);
+              setRestoreSidebar(false);
+              setFile(e.target.files?.[0] ?? null);
+              setPreview([]);
+              setResult(null);
+            }}
+          />
+        </label>
         {file?.name.toLowerCase().endsWith(".kryvex") && (
           <Input
             type="password"

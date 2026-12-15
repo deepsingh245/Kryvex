@@ -244,7 +244,6 @@ export function VaultDashboard({
             <ItemDetailPane
               item={selected}
               onToggleFavorite={onToggleFavorite}
-              onTogglePin={onTogglePin}
               clipboardClearSeconds={clipboardClearSeconds}
             />
           </aside>
@@ -262,7 +261,6 @@ export function VaultDashboard({
           <ItemDetailPane
             item={explicit}
             onToggleFavorite={onToggleFavorite}
-            onTogglePin={onTogglePin}
             clipboardClearSeconds={clipboardClearSeconds}
             className="border-0 bg-transparent p-0 shadow-none"
           />

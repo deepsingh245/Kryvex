@@ -75,6 +75,13 @@ export default function EditItemPage() {
   const title = item.content.title || "Untitled";
   const formProps = {
     type: item.type,
+    existingTags: [
+      ...new Set(
+        items.flatMap((entry) =>
+          !entry.deleted && !entry.decryptFailed ? entry.content.tags : [],
+        ),
+      ),
+    ].sort((a, b) => a.localeCompare(b)),
     initialContent: item.content,
     onSubmit: (content: ItemContent) => void handleSubmit(content),
     onCancel: () => router.push(`/item/${item.id}`),

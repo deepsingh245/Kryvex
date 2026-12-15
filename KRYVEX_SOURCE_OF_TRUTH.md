@@ -40,6 +40,9 @@ drag handles, automatic saves, Undo for removal, and separate display labels.
 Sidebar, vault-item, and account actions use one floating menu pattern;
 sidebar Add opens a floating form. Settings and Profile have desktop section
 rails and compact phone navigation.
+Web item forms suggest existing decrypted vault tags, and date fields use a
+themed calendar with typed ISO dates. The dashboard detail pane omits the pin
+button; pinning remains in item action menus.
 Profile name and contact phone are encrypted under the VEK; verified email
 changes use Firebase Auth. Master-password changes stage a new wrapped VEK
 and KDF salt before changing the derived Auth secret; the credential epoch
