@@ -599,6 +599,7 @@ export async function captureCredential(
       customFields: [],
       username,
       password,
+      passwordChangedOn: new Date().toISOString().slice(0, 10),
       websites: [normalized.origin],
     };
     const encrypted = encryptItemContent(session.vaultEncryptionKey, content);

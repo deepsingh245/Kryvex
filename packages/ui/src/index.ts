@@ -50,6 +50,21 @@ export type { DialogProps } from "./components/ui/dialog";
 export { Sheet } from "./components/ui/sheet";
 export type { SheetProps } from "./components/ui/sheet";
 
+export { SegmentedControl } from "./components/ui/segmented-control";
+export type {
+  SegmentedControlProps,
+  SegmentedOption,
+} from "./components/ui/segmented-control";
+
+export { Switch } from "./components/ui/switch";
+export type { SwitchProps } from "./components/ui/switch";
+
+export { Tabs, tabPanelProps } from "./components/ui/tabs";
+export type { TabItem, TabsProps } from "./components/ui/tabs";
+
+export { IconButton, iconButtonClasses } from "./components/ui/icon-button";
+export type { IconButtonProps } from "./components/ui/icon-button";
+
 export {
   ITEM_TYPE_ENABLED,
   ITEM_TYPE_FIELD_CONFIG,

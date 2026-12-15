@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, Copy, Eye, EyeOff } from "lucide-react";
-import { useId, useState } from "react";
+import { Check, Copy, Eye, EyeOff, type LucideIcon } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
 import { clipboard as clipboardModule } from "@kryvex/security";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
@@ -16,7 +16,19 @@ export interface SecretFieldProps {
   // from the user's settings (see apps/web/src/app/settings). Defaults to
   // the same 30s @kryvex/security/clipboard.ts itself defaults to.
   clipboardClearSeconds?: number | undefined;
+  /**
+   * "card": read-only display row (detail screens) — leading glyph, small
+   * label over the value, icon actions. Still a real (borderless) input,
+   * so it stays labelled and masked exactly like the form appearance.
+   */
+  appearance?: "input" | "card";
+  icon?: LucideIcon | undefined;
+  /** Extra trailing actions (card appearance). */
+  actions?: ReactNode;
 }
+
+const ICON_ACTION =
+  "flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-text-secondary transition-[color,background-color,transform] duration-150 ease-out hover:bg-surface-2 hover:text-foreground active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const browserClipboard: clipboardModule.ClipboardIO = {
   write: (text) => navigator.clipboard.writeText(text),
@@ -35,6 +47,9 @@ export function SecretField({
   readOnly,
   required,
   clipboardClearSeconds = DEFAULT_CLIPBOARD_CLEAR_SECONDS,
+  appearance = "input",
+  icon: Icon,
+  actions,
 }: SecretFieldProps) {
   const [revealed, setRevealed] = useState(false);
   const [justCopied, setJustCopied] = useState(false);
@@ -53,6 +68,74 @@ export function SecretField({
       // Clipboard API can be unavailable/denied — no-op; no secret is
       // exposed either way.
     }
+  }
+
+  const revealButton = (
+    <button
+      type="button"
+      aria-pressed={revealed}
+      aria-label={revealed ? "Hide" : "Reveal"}
+      onClick={() => setRevealed((r) => !r)}
+      className={ICON_ACTION}
+    >
+      {revealed ? (
+        <EyeOff className="h-4.5 w-4.5" strokeWidth={1.75} />
+      ) : (
+        <Eye className="h-4.5 w-4.5" strokeWidth={1.75} />
+      )}
+    </button>
+  );
+  const copyButton = (
+    <button
+      type="button"
+      aria-label="Copy"
+      onClick={() => void handleCopy()}
+      className={ICON_ACTION}
+    >
+      {justCopied ? (
+        <Check className="h-4.5 w-4.5 text-success" strokeWidth={2} />
+      ) : (
+        <Copy className="h-4.5 w-4.5" strokeWidth={1.75} />
+      )}
+    </button>
+  );
+  const announcement = (
+    <span className="sr-only" role="status" aria-live="polite">
+      {justCopied ? "Copied" : ""}
+    </span>
+  );
+
+  if (appearance === "card") {
+    return (
+      <div className="flex items-center gap-3 rounded-lg border border-border bg-card py-2 pr-1.5 pl-3.5">
+        {Icon && (
+          <Icon
+            className="h-5 w-5 shrink-0 text-text-secondary"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+        )}
+        <div className="min-w-0 flex-1">
+          <label
+            htmlFor={inputId}
+            className="block text-xs font-medium text-text-secondary"
+          >
+            {label}
+          </label>
+          <input
+            id={inputId}
+            type={revealed ? "text" : "password"}
+            value={value}
+            readOnly
+            className="block w-full truncate bg-transparent p-0 font-mono text-sm text-foreground outline-none"
+          />
+        </div>
+        {revealButton}
+        {copyButton}
+        {actions}
+        {announcement}
+      </div>
+    );
   }
 
   return (

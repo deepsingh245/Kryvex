@@ -52,6 +52,7 @@ describe("mergeCapturedLogin", () => {
       ...existing,
       username: "new@example.com",
       password: "new-password",
+      passwordChangedOn: new Date().toISOString().slice(0, 10),
     });
   });
 

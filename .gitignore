@@ -31,4 +31,5 @@ android/
 ios/
 graphify-out/
 .firebase/
+.local-emulator/
 .better-design/

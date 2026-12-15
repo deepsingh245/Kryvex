@@ -49,10 +49,12 @@ service cloud.firestore {
       allow read: if isOwner(uid);
       // profile is created once at signup, updated only for settings/key-rotation fields
       allow create: if isOwner(uid)
-                    && (!('kdfParams' in request.resource.data) || isValidKdfParams(request.resource.data.kdfParams));
+                    && (!('kdfParams' in request.resource.data) || isValidKdfParams(request.resource.data.kdfParams))
+                    && (!('pendingCredentialChange' in request.resource.data) || isValidKdfParams(request.resource.data.pendingCredentialChange.kdfParams));
       allow update: if isOwner(uid)
                     && request.resource.data.uid == uid
-                    && (!('kdfParams' in request.resource.data) || isValidKdfParams(request.resource.data.kdfParams));
+                    && (!('kdfParams' in request.resource.data) || isValidKdfParams(request.resource.data.kdfParams))
+                    && (!('pendingCredentialChange' in request.resource.data) || isValidKdfParams(request.resource.data.pendingCredentialChange.kdfParams));
       allow delete: if false; // account deletion goes through the deletion flow (Cloud Function), not a direct client delete
 
       match /items/{itemId} {

@@ -12,6 +12,10 @@ import { wipeBytes } from "@kryvex/crypto";
 import type { AuthenticatedUser } from "@kryvex/types";
 
 export type LockState =
+  // Before Firebase has reported the persisted session either way. Route
+  // gates must wait in this state rather than treat it as SIGNED_OUT, or a
+  // refresh bounces a signed-in user to the public page.
+  | { status: "INITIALIZING" }
   | { status: "SIGNED_OUT" }
   | { status: "AUTHENTICATED_LOCKED"; user: AuthenticatedUser }
   | { status: "UNLOCKING"; user: AuthenticatedUser }
@@ -43,6 +47,9 @@ export type LockAction =
 
 export const initialLockState: LockState = { status: "SIGNED_OUT" };
 
+/** Initial state for providers that gate routes on auth (apps/web). */
+export const initializingLockState: LockState = { status: "INITIALIZING" };
+
 /**
  * Invalid transitions return the state unchanged rather than throwing —
  * keeps the reducer pure and trivially testable. Logging/telemetry for an
@@ -55,13 +62,18 @@ export function lockStateReducer(
   switch (action.type) {
     case "FIREBASE_SIGNED_IN":
       // onAuthStateChanged can refire with the same user — idempotent.
-      return state.status === "SIGNED_OUT"
+      return state.status === "SIGNED_OUT" || state.status === "INITIALIZING"
         ? { status: "AUTHENTICATED_LOCKED", user: action.user }
         : state;
 
     case "FIREBASE_SIGNED_OUT":
-      // Valid from any state and always wins — discards key material
-      // implicitly by discarding the whole state object.
+      // Valid from any state and always wins. Wipes outgoing key material
+      // the same best-effort way LOCK_REQUESTED does, so every sign-out path
+      // (button, revoked session, another tab) clears it.
+      if (state.status === "UNLOCKED") {
+        wipeBytes(state.stretchedMasterKey);
+        wipeBytes(state.vaultEncryptionKey);
+      }
       return { status: "SIGNED_OUT" };
 
     case "UNLOCK_REQUESTED":
@@ -113,5 +125,5 @@ export function isUnlocked(
 }
 
 export function isAuthenticated(state: LockState): boolean {
-  return state.status !== "SIGNED_OUT";
+  return state.status !== "SIGNED_OUT" && state.status !== "INITIALIZING";
 }

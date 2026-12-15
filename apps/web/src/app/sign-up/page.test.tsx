@@ -37,6 +37,8 @@ describe("SignUpPage", () => {
       unlockWithBiometric: vi.fn(),
       enableBiometric: vi.fn(),
       disableBiometric: vi.fn(),
+      signedOutExplicitly: false,
+      prefetchKdfParams: vi.fn(),
     });
     render(<SignUpPage />);
     expect(
@@ -66,6 +68,8 @@ describe("SignUpPage", () => {
       unlockWithBiometric: vi.fn(),
       enableBiometric: vi.fn(),
       disableBiometric: vi.fn(),
+      signedOutExplicitly: false,
+      prefetchKdfParams: vi.fn(),
     });
     render(<SignUpPage />);
 
@@ -104,6 +108,8 @@ describe("SignUpPage", () => {
       unlockWithBiometric: vi.fn(),
       enableBiometric: vi.fn(),
       disableBiometric: vi.fn(),
+      signedOutExplicitly: false,
+      prefetchKdfParams: vi.fn(),
     });
     render(<SignUpPage />);
 
@@ -139,6 +145,8 @@ describe("SignUpPage", () => {
       unlockWithBiometric: vi.fn(),
       enableBiometric: vi.fn(),
       disableBiometric: vi.fn(),
+      signedOutExplicitly: false,
+      prefetchKdfParams: vi.fn(),
     });
     render(<SignUpPage />);
 

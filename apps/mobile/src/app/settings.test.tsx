@@ -51,6 +51,18 @@ describe("SettingsScreen", () => {
     expect(updateSettings).toHaveBeenCalledWith({ clipboardClearSeconds: 60 });
   });
 
+  it("saves the optional 180-day reminder setting", async () => {
+    await render(<SettingsScreen />);
+    fireEvent(
+      screen.getByLabelText("180-day password reminders"),
+      "valueChange",
+      true,
+    );
+    expect(updateSettings).toHaveBeenCalledWith({
+      passwordChangeRemindersEnabled: true,
+    });
+  });
+
   it("requires the master password before creating a Recovery Key", async () => {
     await render(<SettingsScreen />);
     await fireEvent.press(screen.getByText("Create new Recovery Key"));

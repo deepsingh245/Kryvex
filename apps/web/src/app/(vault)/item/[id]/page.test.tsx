@@ -126,6 +126,8 @@ function setup(
     unlockWithBiometric: vi.fn(),
     enableBiometric: vi.fn(),
     disableBiometric: vi.fn(),
+    signedOutExplicitly: false,
+    prefetchKdfParams: vi.fn(),
   });
   mockedUseVaultItems.mockReturnValue({
     items,
@@ -134,6 +136,7 @@ function setup(
     createItem: vi.fn(),
     updateItem: vi.fn(),
     toggleFavorite: vi.fn(),
+    togglePin: vi.fn(),
     softDeleteItem: vi.fn(),
     isOnline: true,
     conflicts: [],

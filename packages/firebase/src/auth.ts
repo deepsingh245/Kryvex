@@ -8,10 +8,15 @@
 import {
   confirmPasswordReset,
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithCredential,
+  reload,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
+  updatePassword,
+  verifyBeforeUpdateEmail,
   verifyPasswordResetCode,
   type Auth,
   type User,
@@ -42,6 +47,54 @@ export async function signInWithAuthSecret(
 
 export async function signOutKryvex(auth: Auth): Promise<void> {
   await firebaseSignOut(auth);
+}
+
+export async function reauthenticateWithAuthSecret(
+  auth: Auth,
+  authSecret: string,
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user?.email) throw new Error("Sign in again to continue.");
+  await reauthenticateWithCredential(
+    user,
+    EmailAuthProvider.credential(user.email, authSecret),
+  );
+}
+
+/**
+ * True when Firebase rejected the credential itself (as opposed to a network
+ * or rate-limit failure). Used to tell "this Auth secret is definitely not
+ * the account's current one" apart from "couldn't check".
+ */
+export function isWrongAuthSecretError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return (
+    code === "auth/wrong-password" ||
+    code === "auth/invalid-credential" ||
+    code === "auth/invalid-login-credentials"
+  );
+}
+
+export async function updateAuthSecret(
+  auth: Auth,
+  newAuthSecret: string,
+): Promise<void> {
+  if (!auth.currentUser) throw new Error("Sign in again to continue.");
+  await updatePassword(auth.currentUser, newAuthSecret);
+}
+
+export async function requestVerifiedEmailChange(
+  auth: Auth,
+  newEmail: string,
+): Promise<void> {
+  if (!auth.currentUser) throw new Error("Sign in again to continue.");
+  await verifyBeforeUpdateEmail(auth.currentUser, newEmail);
+}
+
+export async function reloadAuthenticatedUser(auth: Auth): Promise<string> {
+  if (!auth.currentUser) throw new Error("Sign in again to continue.");
+  await reload(auth.currentUser);
+  return auth.currentUser.email ?? "";
 }
 
 /** Returns an unsubscribe function. */

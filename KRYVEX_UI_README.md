@@ -112,6 +112,11 @@ The canonical transparent mark lives at
 icons and Expo web favicon. App-store/adaptive icons and splash assets remain
 platform-specific exports of the same approved identity.
 
+Light surfaces use the original transparent mark. Dark surfaces use the
+separate supplied silver-and-blue mark, `kryvex-mark-dark.png`, on web,
+native mobile, and the extension. Do not apply brightness filters or a
+single-color tint. Do not place a light tile behind either mark.
+
 ---
 
 # 4. Color System
@@ -608,7 +613,33 @@ Mobile:
 
 - top bar
 - bottom navigation where appropriate
+
+Sidebar category and group pickers, rename controls, and item date calendars
+use themed floating surfaces in light and dark mode. Web item tag fields
+suggest matching tags from decrypted vault items while allowing new tags.
+The dashboard detail card omits a pin button; pinning remains in item menus.
+
 - sheets/drawers for secondary navigation
+
+**As built (web, below `md`):**
+
+- Sticky top bar, in order `[menu] [logo KRYVEX] ··· [theme toggle]`,
+  44px targets, padded by `env(safe-area-inset-top)`.
+- Bottom tab bar: Vault · Generator · Settings · More (More opens the same
+  nav as the menu, as a bottom sheet). Padded for the gesture/three-button
+  bar; hidden while typing and on full-screen add/edit forms.
+- Screen pattern: square back button (+ contextual action on the right),
+  then a hero (icon tile, bold title, one-line subtitle).
+- Installed PWA: `viewport-fit=cover`, one `<meta name="theme-color">`
+  retargeted to the resolved theme (`THEME_CHROME_COLORS` = `--background`)
+  so the status bar matches the header; `html` paints `--background` behind
+  the system bars; standalone mode disables pull-to-refresh.
+- Item icons: one neutral tile style with a per-type glyph; local glyphs
+  only — never remote site favicons (that would tell a third party which
+  services the user has). Keep the style calm: standard radii, no
+  gradients or extra shadows, semibold (not bold) titles.
+- Desktop (lg+) add/edit: two-column form with a sticky side panel
+  (summary, Save/Cancel, Ctrl/Cmd+S) — not the phone layout stretched.
 
 ---
 
@@ -1131,7 +1162,7 @@ Claude must:
 - **Theme:** behavior, storage, labels, defaults, and the transition guard are centralized in `apps/web/src/config/theme.config.ts`; palette roles are declared once in `app/globals.css` with `light-dark()` semantic tokens. `data-theme="light|dark"` selects an explicit scheme, while no attribute follows the OS. Theme changes are applied atomically so split layouts never repaint panel-by-panel. Every quick switch uses the shared `ThemeToggle` and is the rightmost control in its header; full-page shells use `PageThemeToggle` at the top-right; Settings → Appearance uses the companion `ThemeSelector` for light / dark / system.
 - **Marketing navigation:** in-page navigation uses native anchors with global smooth scrolling; reduced-motion preferences disable the animation.
 - **Responsive auth shell:** sign-in, sign-up, recovery request, and recovery confirmation keep a focused single-column card below 1024px. At 1024px and above they use a split-screen web layout: product/security context on the left and a wider form workspace on the right. Authentication and recovery behavior is unchanged.
-- **Vault home breakpoints:** below 768px the original single-column list; 768px and up the dashboard (summary chips, credential table, quick copy actions). From 1024px an inline detail pane shows the selected item; at tablet width the same detail opens in a right-hand sheet.
+- **Vault home breakpoints:** below 768px the original single-column list; 768px and up the dashboard (summary chips, credential table, three-dot row action menu). The menu contains Pin, Copy username, Copy password, Favorite, and confirmed Delete. From 1024px an inline detail pane shows the selected item; at tablet width the same detail opens in a right-hand sheet.
 - **Security:** the table never renders passwords. Copy actions use the auto-clearing clipboard path and reveal stays behind `SecretField`.
 
 ## End of Kryvex UI Source of Truth

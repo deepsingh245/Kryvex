@@ -2,6 +2,33 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { ItemForm } from "./ItemForm";
 
 describe("ItemForm", () => {
+  it("lets users record an existing password's last-changed date", async () => {
+    const onSubmit = jest.fn();
+    await render(
+      <ItemForm
+        type="login"
+        initialContent={{
+          type: "login",
+          title: "Account",
+          username: "alice",
+          password: "secret",
+          websites: [],
+          tags: [],
+          customFields: [],
+        }}
+        onSubmit={onSubmit}
+        onCancel={jest.fn()}
+      />,
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText("Password last changed (optional)"),
+      "2025-01-01",
+    );
+    await fireEvent.press(screen.getByText("Save"));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ passwordChangedOn: "2025-01-01" }),
+    );
+  });
   it("renders the base fields plus the type's fixed fields for a login item", async () => {
     await render(
       <ItemForm type="login" onSubmit={jest.fn()} onCancel={jest.fn()} />,

@@ -9,6 +9,7 @@ import {
   sendVaultRecoveryEmail,
 } from "@kryvex/firebase";
 import { secureLogger } from "@kryvex/security";
+import { emailSchema } from "@kryvex/validation";
 import { Button, Input, Label } from "@kryvex/ui";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
@@ -34,15 +35,23 @@ export default function RecoverPage() {
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submitting) return;
+    const parsed = emailSchema.safeParse(email);
+    if (!parsed.success) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    setError(null);
     setSubmitting(true);
     try {
       const services = getServices();
       await sendVaultRecoveryEmail(
         services.auth,
-        email,
+        parsed.data,
         `${window.location.origin}/recover/confirm`,
       );
     } catch {
@@ -104,6 +113,12 @@ export default function RecoverPage() {
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
+
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
 
           <Button type="submit" size="lg" disabled={submitting}>
             {submitting ? "Sending…" : "Send recovery link"}

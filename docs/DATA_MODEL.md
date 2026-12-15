@@ -71,6 +71,25 @@ metadata-exposure decision must be documented and deliberate. Titles and tags
 are **not** exempted (see CRYPTOGRAPHIC_ARCHITECTURE.md §5) and live inside the
 encrypted `ItemContent`, not the envelope.
 
+`pinned?: boolean` is part of encrypted `ItemContentBase`, defaulting to false
+for old items. Clients sort pinned items first after filtering; no new
+server-visible envelope field or Firestore rule is needed. A pin edit uses the
+normal encrypted item revision and conflict path. Web exposes Pin/Unpin; mobile
+honors the synced order.
+
+## Portable backup and CSV import
+
+Web imports Chrome/Google Password Manager, Firefox, Bitwarden, and 1Password
+CSV files locally. It previews valid, unsupported, and likely duplicate rows;
+the user chooses whether to import a copy. Existing records are never
+overwritten. CSV export files contain plaintext and should be deleted after
+import. Kryvex backup files use the versioned encrypted container documented
+in `CRYPTOGRAPHIC_ARCHITECTURE.md`; they include all active item content,
+favorite/pin state, and attachments. Restore generates fresh item and
+attachment IDs and encrypts every record under the destination vault key.
+Export requires an online, fully synced vault and aborts if local revisions
+or ciphertext differ from the server snapshot.
+
 ## 2. `ItemContent` — the decrypted payload shape, per type
 
 `ItemContent` is never stored in plaintext; this is the shape produced only
@@ -110,6 +129,7 @@ interface LoginContent extends ItemContentBase {
   type: "login";
   username: string;
   password: string;
+  passwordChangedOn?: string; // YYYY-MM-DD, encrypted; 180-day reminder baseline
   websites: string[]; // supports multiple URLs for autofill matching (see AUTOFILL_ARCHITECTURE.md)
   totp?: { secret: string; issuer?: string; account?: string }; // v1.5, schema reserved now
 }
@@ -127,8 +147,15 @@ interface EmailContent extends ItemContentBase {
   type: "email";
   email: string;
   password: string;
+  passwordChangedOn?: string; // YYYY-MM-DD, encrypted
 }
 ```
+
+For login and email items, clients set `passwordChangedOn` on creation and
+whenever the saved password changes. Users may set an earlier last-changed
+date. Existing items without the field use their creation date for reminder
+calculation; editing other fields does not reset the date. This field stays
+inside encrypted item content, including Kryvex backup files.
 
 ### Secure Note
 
@@ -281,14 +308,58 @@ interface UserProfileDocument {
   };
   protectedVaultKey?: EncryptedEnvelope; // Vault Encryption Key wrapped by Stretched Master Key
   protectedVaultKeyByRecovery?: EncryptedEnvelope; // wrapped by Recovery Key, if set up
+  personalDetails?: EncryptedEnvelope; // VEK-encrypted name and optional contact phone
+  personalDetailsRevision?: number; // compare-and-swap revision
+  credentialEpoch?: number; // increments after a master-password change
+  pendingCredentialChange?: {
+    kdfSalt: string;
+    kdfParams: {
+      memoryKiB: number;
+      iterations: number;
+      parallelism: number;
+      version: number;
+    };
+    protectedVaultKey: EncryptedEnvelope;
+  }; // temporary dual-credential recovery state
   createdAt: Timestamp;
   settings: {
     autoLockMinutes: number;
     clipboardClearSeconds: number;
     biometricUnlockEnabled: boolean;
+    lockOnBackground?: boolean; // lock when the app/tab is hidden; absent = true
+    passwordChangeRemindersEnabled?: boolean; // absent = false
   };
 }
 ```
+
+**`settings.lockOnBackground` is optional** (added Nov 2026): profiles
+written before it existed simply lack it, and every reader treats "absent"
+as `true` — the original always-lock-on-background behavior — so no
+migration is needed. It's a plaintext preference like the rest of
+`settings` (not vault content). With it `false`, web still enforces the
+inactivity timeout by wall-clock time when the app becomes visible again,
+since phones freeze timers in hidden pages.
+
+`settings.passwordChangeRemindersEnabled` is an optional, server-visible
+preference. Missing means off. The server never sees password ages, due item
+counts, titles, or reminder content; clients calculate those only after unlock.
+
+`personalDetails` contains only name and optional contact phone, encrypted on
+the client under the VEK; it is not a phone sign-in or recovery factor.
+`personalDetailsRevision` prevents silent cross-device overwrites. A missing
+envelope means both fields are blank. A sidebar link may contain an encrypted
+display `label`, while its `value` remains the category or tag filter.
+`pendingCredentialChange` holds a second salt and password-wrapped VEK during
+master-password updates; it contains no plaintext key or password. The
+prelogin function returns only its KDF parameters, never either envelope.
+
+The optional `sidebarLayout` profile field is an AES-256-GCM envelope encrypted
+with the Vault Encryption Key. Its plaintext contains ordered category/tag
+links and named groups. `sidebarLayoutRevision` is a server-visible integer
+used for transactional compare-and-swap writes; both fields are absent on
+older profiles, which use the built-in category layout. Tag and group names
+never appear in plaintext profile fields. Sidebar layout is also stored inside
+the encrypted Kryvex backup manifest.
 
 **`protectedVaultKey` is optional** (added Phase 2, implementing this
 document for the first time): the profile document is created at signup

@@ -4,11 +4,13 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useSyncExternalStore,
 } from "react";
 import {
   isResolvedTheme,
+  THEME_CHROME_COLORS,
   THEME_CONFIG,
   type ThemePreference,
 } from "@/config/theme.config";
@@ -102,6 +104,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const resolved: "light" | "dark" =
     preference === "system" ? (systemLight ? "light" : "dark") : preference;
+
+  // Keeps the OS status bar (installed PWA) in step with in-app toggles.
+  useEffect(() => {
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", THEME_CHROME_COLORS[resolved]);
+  }, [resolved]);
 
   const value = useMemo(
     () => ({ preference, resolved, setPreference }),

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, Redirect, useRouter } from "expo-router";
 import {
   FlatList,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -9,10 +10,17 @@ import {
   View,
 } from "react-native";
 import { KRYVEX_BRAND_COLOR } from "@kryvex/ui";
-import { selectVisibleItems, type DecryptedVaultItem } from "@kryvex/vault";
+import {
+  isPasswordReminderDue,
+  selectVisibleItems,
+  sortPinnedItems,
+  type DecryptedVaultItem,
+  type SidebarLink,
+} from "@kryvex/vault";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ItemTypeBadge } from "@/components/ItemTypeBadge";
 import { useVaultItems } from "@/hooks/useVaultItems";
+import { useSidebarLayout } from "@/hooks/useSidebarLayout";
 import { useVault } from "@/providers/VaultProvider";
 
 /**
@@ -21,16 +29,60 @@ import { useVault } from "@/providers/VaultProvider";
  * already-decrypted item list.
  */
 export default function HomeScreen() {
-  const { state, lock, signOut } = useVault();
+  const { state, settings, lock, signOut } = useVault();
   const router = useRouter();
   const { items, loading, toggleFavorite, conflicts } = useVaultItems();
+  const sidebarLayout = useSidebarLayout();
   const [query, setQuery] = useState("");
   const [tagFilter, setTagFilter] = useState<string | undefined>(undefined);
+  const [categoryFilter, setCategoryFilter] = useState<string | undefined>(
+    undefined,
+  );
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [activeSavedLabel, setActiveSavedLabel] = useState<
+    string | undefined
+  >();
 
-  const visible = useMemo(
-    () => selectVisibleItems({ items }, { query, tagFilter, favoritesOnly }),
-    [items, query, tagFilter, favoritesOnly],
+  const visible = useMemo(() => {
+    const base = selectVisibleItems(
+      { items },
+      { query, tagFilter, favoritesOnly },
+    );
+    return sortPinnedItems(
+      categoryFilter === "files"
+        ? base.filter((item) => ["image", "pdf", "file"].includes(item.type))
+        : categoryFilter
+          ? base.filter((item) => item.type === categoryFilter)
+          : base,
+    );
+  }, [items, query, tagFilter, favoritesOnly, categoryFilter]);
+  const categoryNames: Record<string, string> = {
+    login: "Logins",
+    email: "Emails",
+    secureNote: "Secure Notes",
+    card: "Cards",
+    identity: "Identities",
+    apiKey: "API Keys",
+    recoveryCodes: "Recovery Codes",
+    files: "Files",
+    governmentId: "Government IDs",
+  };
+  function openSavedView(link: SidebarLink) {
+    setActiveSavedLabel(
+      link.label ??
+        (link.kind === "tag" ? link.value : categoryNames[link.value]),
+    );
+    setQuery("");
+    setFavoritesOnly(false);
+    setTagFilter(link.kind === "tag" ? link.value : undefined);
+    setCategoryFilter(link.kind === "category" ? link.value : undefined);
+  }
+  const reminderItems = useMemo(
+    () =>
+      settings?.passwordChangeRemindersEnabled
+        ? items.filter((item) => isPasswordReminderDue(item))
+        : [],
+    [items, settings?.passwordChangeRemindersEnabled],
   );
 
   const allTags = useMemo(() => {
@@ -54,7 +106,9 @@ export default function HomeScreen() {
           <View style={styles.vaultTitle}>
             <BrandLogo size={34} showWordmark={false} />
             <Text style={[styles.title, { color: KRYVEX_BRAND_COLOR }]}>
-              Your vault
+              {activeSavedLabel ??
+                tagFilter ??
+                (categoryFilter ? categoryNames[categoryFilter] : "Your vault")}
             </Text>
           </View>
           <View style={styles.headerActions}>
@@ -89,6 +143,28 @@ export default function HomeScreen() {
           </TouchableOpacity>
         )}
 
+        {reminderItems.length > 0 && (
+          <View style={styles.reminderBanner}>
+            <Text style={styles.reminderText}>
+              {reminderItems.length} saved{" "}
+              {reminderItems.length === 1 ? "password is" : "passwords are"} due
+              for a 180-day review.
+            </Text>
+            <ScrollView style={styles.reminderList} nestedScrollEnabled>
+              {reminderItems.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  onPress={() => router.push(`/item/${item.id}`)}
+                >
+                  <Text style={styles.reminderLink}>
+                    {item.decryptFailed ? "Credential" : item.content.title}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
         <TextInput
           style={styles.search}
           placeholder="Search"
@@ -96,9 +172,67 @@ export default function HomeScreen() {
           onChangeText={setQuery}
         />
 
+        <ScrollView
+          style={styles.savedViews}
+          showsVerticalScrollIndicator={false}
+          nestedScrollEnabled
+        >
+          <TouchableOpacity
+            onPress={() => {
+              setTagFilter(undefined);
+              setCategoryFilter(undefined);
+              setFavoritesOnly(false);
+              setActiveSavedLabel(undefined);
+            }}
+          >
+            <Text style={styles.savedViewHeading}>All items</Text>
+          </TouchableOpacity>
+          <Text style={styles.savedViewHeading}>Your links</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {sidebarLayout.links.map((link) => (
+              <TouchableOpacity
+                key={link.id}
+                style={styles.savedViewChip}
+                onPress={() => openSavedView(link)}
+              >
+                <Text>
+                  {link.label ??
+                    (link.kind === "tag"
+                      ? link.value
+                      : categoryNames[link.value])}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+          {sidebarLayout.groups.map((group) => (
+            <View key={group.id}>
+              <Text style={styles.savedViewHeading}>{group.name}</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                {group.links.map((link) => (
+                  <TouchableOpacity
+                    key={link.id}
+                    style={styles.savedViewChip}
+                    onPress={() => openSavedView(link)}
+                  >
+                    <Text>
+                      {link.label ??
+                        (link.kind === "tag"
+                          ? link.value
+                          : categoryNames[link.value])}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+          ))}
+        </ScrollView>
+
         <TouchableOpacity
           style={styles.favoritesToggle}
-          onPress={() => setFavoritesOnly((f) => !f)}
+          onPress={() => {
+            setFavoritesOnly((f) => !f);
+            setActiveSavedLabel(undefined);
+          }}
         >
           <Text style={styles.favoritesToggleText}>
             {favoritesOnly ? "★ Favorites only" : "☆ Favorites only"}
@@ -118,9 +252,12 @@ export default function HomeScreen() {
                   styles.tagChip,
                   tagFilter === tag && styles.tagChipSelected,
                 ]}
-                onPress={() =>
-                  setTagFilter((current) => (current === tag ? undefined : tag))
-                }
+                onPress={() => {
+                  setTagFilter((current) =>
+                    current === tag ? undefined : tag,
+                  );
+                  setActiveSavedLabel(undefined);
+                }}
               >
                 <Text
                   style={[
@@ -164,6 +301,9 @@ export default function HomeScreen() {
                       ? "Unable to decrypt"
                       : item.content.title}
                   </Text>
+                  {!item.decryptFailed && item.content.pinned && (
+                    <Text accessibilityLabel="Pinned to top">📌</Text>
+                  )}
                 </View>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => void toggleFavorite(item.id)}>
@@ -205,11 +345,42 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   conflictBannerText: { fontSize: 13, fontWeight: "600", color: "#92400e" },
+  reminderBanner: {
+    borderWidth: 1,
+    borderColor: "#fbbf24",
+    backgroundColor: "#fffbeb",
+    borderRadius: 8,
+    padding: 12,
+    gap: 6,
+  },
+  reminderText: { fontSize: 14, fontWeight: "600", color: "#92400e" },
+  reminderList: { maxHeight: 120 },
+  reminderLink: {
+    fontSize: 14,
+    color: "#1d4ed8",
+    textDecorationLine: "underline",
+  },
   search: {
     borderWidth: 1,
     borderColor: "#d1d5db",
     borderRadius: 6,
     padding: 10,
+  },
+  savedViews: { maxHeight: 150, flexGrow: 0 },
+  savedViewHeading: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#6b7280",
+    marginBottom: 5,
+  },
+  savedViewChip: {
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginRight: 6,
+    marginBottom: 7,
   },
   favoritesToggle: { alignSelf: "flex-start" },
   favoritesToggleText: { fontSize: 13 },

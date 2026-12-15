@@ -7,6 +7,41 @@
  * generated for them. Forcing the real source in explicitly fixes it. */
 @source "../../../../packages/ui/src";
 
+.vault-chip-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.vault-chip-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.vault-chip-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.vault-chip-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
+.vault-chip-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* `dark:` must follow the app's theme, not just the OS: an explicit
+ * data-theme wins; with none set ("System"), the OS preference decides. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
+
 /*
  * Kryvex design tokens — see KRYVEX_UI_README.md §4/§5/§9/§10/§25.
  * Every palette role is declared once with light-dark(light, dark). Explicit
@@ -75,14 +110,62 @@
   color-scheme: dark;
 }
 
+.kryvex-brand-mark-dark {
+  display: none;
+}
+
+:root[data-theme="dark"] .kryvex-brand-mark-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .kryvex-brand-mark-dark {
+  display: block;
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
   }
+
+  :root:not([data-theme]) .kryvex-brand-mark-light {
+    display: none;
+  }
+
+  :root:not([data-theme]) .kryvex-brand-mark-dark {
+    display: block;
+  }
+}
+
+/* Device safe areas (notch/camera cutout, rounded corners, gesture bar).
+ * Non-zero only with viewport-fit=cover, which the root layout sets. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --mobile-tab-bar-height: 4rem;
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 html {
   scroll-behavior: smooth;
+  /* Paints behind Android's system bars and any overscroll, so no white
+   * strip shows under the gesture area in either theme. */
+  background: var(--background);
+}
+
+/* Installed app only: no rubber-band/pull-to-refresh reload of the whole
+ * shell and no grey tap flash — both read as "website", not "app". The
+ * browser tab keeps its normal pull-to-refresh. */
+@media (display-mode: standalone) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+
+  body {
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 /* Theme changes are intentionally atomic. Component hover/focus motion is

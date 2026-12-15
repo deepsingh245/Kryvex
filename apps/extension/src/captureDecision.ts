@@ -28,5 +28,9 @@ export function mergeCapturedLogin(
     ...existing,
     username: captured.username || existing.username,
     password: captured.password,
+    passwordChangedOn:
+      existing.password === captured.password
+        ? existing.passwordChangedOn
+        : new Date().toISOString().slice(0, 10),
   };
 }

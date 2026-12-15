@@ -41,5 +41,19 @@ export function getNextTheme(current: ResolvedTheme): ResolvedTheme {
   return THEME_CONFIG.next[current];
 }
 
-/** Applies a saved explicit choice before hydration, preventing a theme flash. */
-export const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem("${THEME_CONFIG.storageKey}");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}`;
+/**
+ * Browser/OS chrome color per resolved theme (Android status bar and task
+ * switcher in the installed PWA). Must equal `--background` in globals.css so
+ * the system bar reads as part of the app header.
+ */
+export const THEME_CHROME_COLORS: Record<ResolvedTheme, string> = {
+  light: "#f4f6fc",
+  dark: "#080b14",
+};
+
+/**
+ * Runs before first paint: applies a saved explicit choice (preventing a
+ * theme flash) and points `<meta name="theme-color">` at the resolved theme,
+ * so the system status bar matches from the very first frame.
+ */
+export const THEME_INIT_SCRIPT = `try{var d=document.documentElement,t=localStorage.getItem("${THEME_CONFIG.storageKey}");if(t==="light"||t==="dark")d.setAttribute("data-theme",t);var r=t==="light"||t==="dark"?t:(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",r==="light"?"${THEME_CHROME_COLORS.light}":"${THEME_CHROME_COLORS.dark}")}catch(e){}`;
