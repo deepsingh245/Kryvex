@@ -110,9 +110,16 @@
   color-scheme: dark;
 }
 
-/* Lift the navy facets of the transparent mark against dark surfaces. */
-:root[data-theme="dark"] .kryvex-brand-mark {
-  filter: brightness(2.5) saturate(1.1);
+.kryvex-brand-mark-dark {
+  display: none;
+}
+
+:root[data-theme="dark"] .kryvex-brand-mark-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .kryvex-brand-mark-dark {
+  display: block;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -120,8 +127,12 @@
     color-scheme: dark;
   }
 
-  :root:not([data-theme]) .kryvex-brand-mark {
-    filter: brightness(2.5) saturate(1.1);
+  :root:not([data-theme]) .kryvex-brand-mark-light {
+    display: none;
+  }
+
+  :root:not([data-theme]) .kryvex-brand-mark-dark {
+    display: block;
   }
 }
 

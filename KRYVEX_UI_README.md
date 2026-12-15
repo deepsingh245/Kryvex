@@ -112,10 +112,10 @@ The canonical transparent mark lives at
 icons and Expo web favicon. App-store/adaptive icons and splash assets remain
 platform-specific exports of the same approved identity.
 
-On dark app surfaces, brighten the transparent mark's navy facets while
-retaining its blue geometry; leave the light-theme mark unchanged. Web and
-extension surfaces apply a theme-aware filter. The native privacy cover uses a
-light-blue tint. Do not place a light tile behind the mark.
+Light surfaces use the original transparent mark. Dark surfaces use the
+separate supplied silver-and-blue mark, `kryvex-mark-dark.png`, on web,
+native mobile, and the extension. Do not apply brightness filters or a
+single-color tint. Do not place a light tile behind either mark.
 
 ---
 

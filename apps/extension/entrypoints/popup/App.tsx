@@ -88,7 +88,12 @@ export function App() {
     <main className="app-shell">
       <header className="topbar">
         <div className="brand" aria-label="Kryvex">
-          <img src={chrome.runtime.getURL("brand/kryvex-mark.png")} alt="" />
+          <img
+            src={chrome.runtime.getURL(
+              `brand/kryvex-mark${theme === "dark" ? "-dark" : ""}.png`,
+            )}
+            alt=""
+          />
           <span>KRYVEX</span>
         </div>
         <button
@@ -109,6 +114,7 @@ export function App() {
       ) : status.state === "UNLOCKED" ? (
         <UnlockedView
           status={status}
+          theme={theme}
           busy={busy}
           onRun={run}
           onOpenConflicts={() =>
@@ -179,11 +185,13 @@ export function App() {
 
 function UnlockedView({
   status,
+  theme,
   busy,
   onRun,
   onOpenConflicts,
 }: {
   status: ExtensionStatus;
+  theme: Theme;
   busy: boolean;
   onRun: (
     request: { type: "LOCK" } | { type: "SIGN_OUT" } | { type: "SYNC_NOW" },
@@ -203,7 +211,12 @@ function UnlockedView({
       </div>
 
       <div className="instruction">
-        <img src={chrome.runtime.getURL("brand/kryvex-mark.png")} alt="" />
+        <img
+          src={chrome.runtime.getURL(
+            `brand/kryvex-mark${theme === "dark" ? "-dark" : ""}.png`,
+          )}
+          alt=""
+        />
         <div>
           <strong>Ready to fill</strong>
           <p>

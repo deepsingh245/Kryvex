@@ -1,4 +1,5 @@
 import kryvexMark from "../../assets/images/kryvex-mark.png";
+import kryvexMarkDark from "../../assets/images/kryvex-mark-dark.png";
 import {
   Image,
   StyleSheet,
@@ -30,12 +31,11 @@ export function BrandLogo({
       style={[styles.root, style]}
     >
       <Image
-        source={kryvexMark}
+        source={inverse ? kryvexMarkDark : kryvexMark}
         resizeMode="contain"
         style={{
           width: size,
           height: size,
-          ...(inverse ? { tintColor: "#b9d6ff" } : {}),
         }}
       />
       {showWordmark && (

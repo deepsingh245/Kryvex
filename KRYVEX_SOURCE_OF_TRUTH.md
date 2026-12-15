@@ -26,9 +26,9 @@ the master prompt this project was scoped from).
 
 Unlock and recovery email forms validate required input locally before invoking vault or Firebase operations on web and mobile.
 
-The transparent brand mark is shared by web, mobile, and extension. Dark
-surfaces brighten or tint its navy facets for visibility without a backing
-tile; see `KRYVEX_UI_README.md` §3.
+The transparent brand mark has separate light and dark assets across web,
+mobile, and extension. Dark surfaces use the supplied silver-and-blue mark
+without a filter or backing tile; see `KRYVEX_UI_README.md` §3.
 The web dashboard table groups its row actions in a three-dot menu and uses
 the existing confirmed soft-delete flow for Delete; see
 `docs/ARCHITECTURE.md` §5.
