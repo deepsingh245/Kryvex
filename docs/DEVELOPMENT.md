@@ -41,6 +41,12 @@ pnpm test:auth          # Auth/prelogin flow tests, run only via `firebase emula
 pnpm test:e2e           # Playwright suites, including the Chromium extension fixture
 ```
 
+The root unit-test command runs package suites one at a time so the
+production-strength Argon2 backup tests do not compete for CPU and memory.
+Mobile Jest also runs in-band and exits after its assertions; its 30-second
+test limit, the web/UI 15-second limits, and the auth emulator's longer
+recovery limit allow for cold starts on CI hosts without weakening KDF settings.
+
 Known TypeScript-6.0.3-under-pnpm quirks worked around in the shared config
 (`packages/tsconfig/base.json`, `apps/mobile/tsconfig.json`) rather than left
 as recurring friction:
