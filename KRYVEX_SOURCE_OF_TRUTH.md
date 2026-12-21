@@ -33,6 +33,14 @@ The web landing page shows real desktop and phone captures of the seeded demo
 vault in light and dark themes. The captures contain only fake data.
 The marketing route loads without the vault/Firebase provider; navigating into
 the app mounts it, and it stays mounted if the user later views `/welcome`.
+`/welcome` is the only indexable web page in Netlify production, with a
+canonical URL, social preview, factual WebApplication markup, robots rules,
+and a one-page sitemap. Vault and account routes are noindex; staging and
+preview builds block indexing. Indexing also requires Netlify's `prod` branch,
+so a separate staging site's `production` context stays blocked. The
+server-side `SITE_URL` can override
+Netlify's production `URL` when a custom domain is connected. See
+`docs/DEPLOYMENT.md` §6.
 
 The web dashboard table groups its row actions in a three-dot menu and uses
 the existing confirmed soft-delete flow for Delete; see

@@ -214,6 +214,30 @@ only if a real need appears — e.g. pinning Node). Netlify is
 GitHub-connected: each environment watches one branch (§7) and builds and
 deploys on push. Firestore/Storage/Functions stay on Firebase (§5).
 
+### Search indexing and canonical URL
+
+`/welcome` is the only page listed in `sitemap.xml` and the only page allowed
+to index. The root vault, account pages, and other vault routes emit `noindex`
+metadata. Production `robots.txt` disallows the account and vault paths;
+staging, branch, and deploy previews disallow all crawling and omit sitemap
+entries. Do not put vault data into public metadata, social previews, or
+structured data.
+
+The server-side `SITE_URL` variable may be set to the production HTTPS origin
+(for example, `https://<site>.netlify.app`). When absent, the app uses
+Netlify's `URL` value, which points to the site's production origin. Indexing
+is enabled only when Netlify sets `CONTEXT=production` and `BRANCH=prod`, and
+one of these values is a valid HTTPS origin. This also blocks a separate
+staging site whose `main` deploy has its own `production` context. Set
+`SITE_URL` to the future custom-domain origin
+when the domain is connected, then verify the `/welcome` canonical, Open
+Graph/Twitter URLs, `robots.txt`, and `sitemap.xml` on the production deploy.
+Keep staging and preview deploys in their non-production contexts.
+
+The public social preview uses the marketing screenshot with sample data.
+Search markup uses a factual `WebApplication` description. No special AI
+search file or meta keywords tag is needed.
+
 Setup notes:
 
 - Production build env vars (§4's table) are set in Netlify's site

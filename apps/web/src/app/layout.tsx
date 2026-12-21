@@ -20,6 +20,7 @@ export const metadata: Metadata = {
   title: "Kryvex",
   description:
     "Your private vault for passwords, credentials, and sensitive information.",
+  robots: { index: false, follow: false },
   manifest: "/manifest.webmanifest",
   // iOS can't recolor its status bar per theme; "default" keeps content out
   // from under it (black-translucent would need safe-area padding on every
