@@ -19,9 +19,10 @@ describe("public search routes", () => {
       alternates: { canonical: "https://kryvex.example/welcome" },
       openGraph: { url: "https://kryvex.example/welcome" },
     });
-    expect(robots()).toMatchObject({
+    // No Disallow: crawlers must reach other pages to read their noindex.
+    expect(robots()).toEqual({
+      rules: { userAgent: "*", allow: "/" },
       sitemap: "https://kryvex.example/sitemap.xml",
-      rules: { disallow: expect.arrayContaining(["/item", "/recover"]) },
     });
   });
 

@@ -218,9 +218,10 @@ deploys on push. Firestore/Storage/Functions stay on Firebase (§5).
 
 `/welcome` is the only page listed in `sitemap.xml` and the only page allowed
 to index. The root vault, account pages, and other vault routes emit `noindex`
-metadata. Production `robots.txt` disallows the account and vault paths;
-staging, branch, and deploy previews disallow all crawling and omit sitemap
-entries. Do not put vault data into public metadata, social previews, or
+metadata. Production `robots.txt` allows all crawling on purpose: a crawler
+must fetch a page to read its `noindex`, and a disallowed page that is linked
+(such as `/sign-in`) can still be listed as a bare URL. Staging, branch, and
+deploy previews disallow all crawling and omit sitemap entries. Do not put vault data into public metadata, social previews, or
 structured data.
 
 The server-side `SITE_URL` variable may be set to the production HTTPS origin

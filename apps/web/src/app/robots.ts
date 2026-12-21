@@ -6,24 +6,12 @@ export default function robots(): MetadataRoute.Robots {
     return { rules: { userAgent: "*", disallow: "/" } };
   }
 
+  // Production allows crawling everywhere so crawlers can read each page's
+  // noindex tag (the root layout's default; only /welcome opts in). A
+  // Disallow would hide that tag, and linked pages such as /sign-in could
+  // then be listed as bare URLs.
   return {
-    rules: {
-      userAgent: "*",
-      allow: "/welcome",
-      disallow: [
-        "/sign-in",
-        "/sign-up",
-        "/unlock",
-        "/recover",
-        "/item",
-        "/profile",
-        "/settings",
-        "/generator",
-        "/conflicts",
-        "/import",
-        "/sidebar",
-      ],
-    },
+    rules: { userAgent: "*", allow: "/" },
     sitemap: `${getSiteOrigin()}/sitemap.xml`,
   };
 }
