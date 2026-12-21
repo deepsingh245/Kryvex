@@ -1,10 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { AppProviders } from "@/components/layout/AppProviders";
 import { ServiceWorkerRegistrar } from "@/components/layout/ServiceWorkerRegistrar";
-import { ThemedToaster } from "@/components/layout/ThemedToaster";
 import { THEME_CHROME_COLORS, THEME_INIT_SCRIPT } from "@/config/theme.config";
 import { ThemeProvider } from "@/providers/ThemeProvider";
-import { VaultProvider } from "@/providers/VaultProvider";
 import "./globals.css";
 
 const inter = Inter({
@@ -56,8 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col bg-background text-foreground">
         <ThemeProvider>
-          <VaultProvider>{children}</VaultProvider>
-          <ThemedToaster />
+          <AppProviders>{children}</AppProviders>
         </ThemeProvider>
         <ServiceWorkerRegistrar />
       </body>

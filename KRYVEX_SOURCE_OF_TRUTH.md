@@ -31,6 +31,8 @@ mobile, and extension. Dark surfaces use the supplied silver-and-blue mark
 without a filter or backing tile; see `KRYVEX_UI_README.md` §3.
 The web landing page shows real desktop and phone captures of the seeded demo
 vault in light and dark themes. The captures contain only fake data.
+The marketing route loads without the vault/Firebase provider; navigating into
+the app mounts it, and it stays mounted if the user later views `/welcome`.
 
 The web dashboard table groups its row actions in a three-dot menu and uses
 the existing confirmed soft-delete flow for Delete; see

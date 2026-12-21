@@ -195,6 +195,7 @@ export function MarketingHome() {
               <div className="mt-8 flex items-center">
                 <Link
                   href="/sign-up"
+                  prefetch={false}
                   className={buttonVariants({
                     variant: "primary",
                     size: "lg",
@@ -406,6 +407,7 @@ export function MarketingHome() {
               </p>
               <Link
                 href="/sign-up"
+                prefetch={false}
                 className="mt-8 inline-flex min-h-11 items-center gap-2 rounded-lg border border-border-strong px-4 py-2.5 text-sm font-semibold transition-colors hover:border-primary-soft hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Create a free vault
@@ -607,6 +609,7 @@ export function MarketingHome() {
               <div className="shrink-0">
                 <Link
                   href="/sign-up"
+                  prefetch={false}
                   className={buttonVariants({ variant: "primary", size: "lg" })}
                 >
                   Create a free vault
@@ -661,13 +664,25 @@ export function MarketingHome() {
           <div>
             <p className="text-sm font-semibold">Account</p>
             <div className="mt-4 flex flex-col gap-3 text-sm text-text-secondary">
-              <Link href="/sign-up" className="hover:text-foreground">
+              <Link
+                href="/sign-up"
+                prefetch={false}
+                className="hover:text-foreground"
+              >
                 Create a free vault
               </Link>
-              <Link href="/sign-in" className="hover:text-foreground">
+              <Link
+                href="/sign-in"
+                prefetch={false}
+                className="hover:text-foreground"
+              >
                 Sign in
               </Link>
-              <Link href="/recover" className="hover:text-foreground">
+              <Link
+                href="/recover"
+                prefetch={false}
+                className="hover:text-foreground"
+              >
                 Recover access
               </Link>
             </div>

@@ -2,47 +2,24 @@
 
 import Link from "next/link";
 import { buttonVariants, cn } from "@kryvex/ui";
-import { useVault } from "@/providers/VaultProvider";
 
 const GHOST_LINK =
   "inline-flex h-11 items-center rounded-md px-3 text-sm font-medium text-text-secondary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
- * Account actions in the public header. Always visible at every width —
- * after a session ends on a phone, signing back in must be one tap away.
+ * Public header actions stay independent of vault state, so marketing never
+ * loads the Firebase and cryptography bundles. The sign-in route redirects
+ * an already unlocked session to the vault.
  */
 export function MarketingAuthActions() {
-  const { state } = useVault();
-
-  if (state.status === "UNLOCKED") {
-    return (
-      <Link
-        href="/"
-        className={buttonVariants({ variant: "primary", size: "sm" })}
-      >
-        Open vault
-      </Link>
-    );
-  }
-
-  if (state.status === "AUTHENTICATED_LOCKED" || state.status === "UNLOCKING") {
-    return (
-      <Link
-        href="/unlock"
-        className={buttonVariants({ variant: "primary", size: "sm" })}
-      >
-        Unlock
-      </Link>
-    );
-  }
-
   return (
     <>
-      <Link href="/sign-in" className={GHOST_LINK}>
+      <Link href="/sign-in" prefetch={false} className={GHOST_LINK}>
         Sign in
       </Link>
       <Link
         href="/sign-up"
+        prefetch={false}
         className={buttonVariants({
           variant: "primary",
           size: "sm",
