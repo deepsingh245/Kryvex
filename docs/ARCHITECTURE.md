@@ -87,6 +87,12 @@ there. `next` is attacker-controllable, so only same-origin, path-only values
 that aren't auth pages are honored (`apps/web/src/lib/nextPath.ts`). An
 explicit Log Out returns to plain `/sign-in`.
 
+`/sign-in` and `/sign-up` send a visitor who arrives with an active session
+to the vault (unlocked) or `/unlock` (locked), honoring a valid `next`. On
+`/sign-up` this stops for good once the form is submitted: `signUp()`
+unlocks the vault before it returns, and the Emergency Kit
+(`docs/RECOVERY.md` §2) must still be shown, as must any error.
+
 ## 3. Data flow (create → sync → read on another device)
 
 ```

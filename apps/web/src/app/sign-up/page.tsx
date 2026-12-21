@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { signUpFormSchema, type SignUpFormInput } from "@kryvex/validation";
 import { secureLogger } from "@kryvex/security";
@@ -14,6 +14,7 @@ import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { PasswordRequirementsList } from "@/components/auth/PasswordRequirementsList";
 import { PasswordStrengthMeter } from "@/components/auth/PasswordStrengthMeter";
+import { nextFromLocation, withNextParam } from "@/lib/nextPath";
 import { useVault } from "@/providers/VaultProvider";
 
 /**
@@ -23,11 +24,26 @@ import { useVault } from "@/providers/VaultProvider";
  * is unchanged.
  */
 export default function SignUpPage() {
-  const { signUp } = useVault();
+  const { state, signUp } = useVault();
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [recoveryKey, setRecoveryKey] = useState<string | null>(null);
+  // Set on the first submit and never cleared. signUp() unlocks the vault
+  // through the auth listener before it returns, and stays unlocked even if
+  // the profile write then fails, so a redirect after submitting would skip
+  // the one-time Emergency Kit or hide the error.
+  const submittedRef = useRef(false);
+
+  // Arrived already signed in (e.g. "Create a free vault" from /welcome
+  // during an active session): go to the vault, as sign-in does.
+  useEffect(() => {
+    if (submittedRef.current) return;
+    if (state.status === "UNLOCKED") router.replace(nextFromLocation());
+    if (state.status === "AUTHENTICATED_LOCKED") {
+      router.replace(withNextParam("/unlock", nextFromLocation()));
+    }
+  }, [state.status, router]);
 
   const {
     register,
@@ -48,6 +64,7 @@ export default function SignUpPage() {
   const masterPassword = useWatch({ control, name: "masterPassword" }) ?? "";
 
   async function onSubmit(data: SignUpFormInput) {
+    submittedRef.current = true;
     setFormError(null);
     setSubmitting(true);
     try {
