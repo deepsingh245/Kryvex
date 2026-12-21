@@ -179,18 +179,25 @@ function MiniVaultList() {
 export function MarketingHome() {
   return (
     <div className="marketing-page min-h-screen bg-background text-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-foreground focus:shadow-lg"
+      >
+        Skip to content
+      </a>
       <MarketingHeader />
 
-      <main>
+      <main id="main-content">
         <section className="relative overflow-hidden border-b border-border/70">
           <div className="mx-auto grid w-full max-w-7xl items-center gap-10 px-5 pb-16 pt-16 sm:px-8 sm:pt-20 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14 lg:px-12 lg:pb-24 lg:pt-24">
             <div className="relative z-10 max-w-2xl">
               <h1 className="max-w-xl text-balance text-4xl font-bold leading-[1.02] tracking-[-0.05em] text-foreground min-[420px]:text-5xl sm:text-6xl lg:text-[clamp(3.25rem,5.2vw,4.5rem)]">
-                The secure home for everything you need to remember.
+                An encrypted password manager for more than passwords.
               </h1>
               <p className="mt-6 max-w-xl text-lg leading-8 text-text-secondary">
-                Keep passwords, private notes and files together—easy to find
-                and encrypted on your device.
+                Keep passwords, secure notes, recovery codes and files in one
+                private vault. Your content is encrypted on your device and easy
+                to find when you need it.
               </p>
               <div className="mt-8 flex items-center">
                 <Link
@@ -215,12 +222,16 @@ export function MarketingHome() {
             </div>
 
             <div className="relative min-w-0">
+              {/* Both stay lazy so only the visible theme's image downloads
+               * (a hidden lazy image is never fetched); fetchPriority keeps
+               * that one first in line as the page's largest element. */}
               <Image
                 src="/marketing/kryvex-vault-hero.png"
                 alt="Current Kryvex desktop vault with items, filters, and a masked API key"
                 width={1536}
                 height={960}
-                priority
+                loading="lazy"
+                fetchPriority="high"
                 sizes="(max-width: 1024px) 100vw, 58vw"
                 className="h-auto w-full rounded-3xl border border-border shadow-lg dark:hidden"
               />
@@ -229,7 +240,8 @@ export function MarketingHome() {
                 alt="Current Kryvex desktop vault in dark mode"
                 width={1536}
                 height={960}
-                priority
+                loading="lazy"
+                fetchPriority="high"
                 sizes="(max-width: 1024px) 100vw, 58vw"
                 className="hidden h-auto w-full rounded-3xl border border-border shadow-lg dark:block"
               />

@@ -7,7 +7,7 @@ describe("WelcomePage", () => {
     render(<WelcomePage />);
     expect(
       screen.getByRole("heading", {
-        name: "The secure home for everything you need to remember.",
+        name: "An encrypted password manager for more than passwords.",
       }),
     ).toBeInTheDocument();
     expect(

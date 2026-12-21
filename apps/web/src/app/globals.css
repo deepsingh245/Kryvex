@@ -42,6 +42,29 @@
   }
 }
 
+/* The marketing palette keeps small labels and white CTA text readable in
+ * dark mode. The shared app tokens serve denser vault controls separately. */
+.marketing-page {
+  --text-muted: light-dark(#556277, #9aa7bb);
+}
+
+.marketing-page .bg-primary {
+  background-color: light-dark(#4f46e5, #5053cc);
+}
+
+/* These overrides sit outside Tailwind's layers, so they beat every layered
+ * utility. Restore the primary button hover, which would otherwise be lost.
+ * Indigo-700 is darker than the base in both themes. */
+@media (hover: hover) {
+  .marketing-page .hover\:bg-primary-hover:hover {
+    background-color: #4338ca;
+  }
+}
+
+.marketing-page .text-primary {
+  color: light-dark(#4f46e5, #9ba3ff);
+}
+
 /*
  * Kryvex design tokens — see KRYVEX_UI_README.md §4/§5/§9/§10/§25.
  * Every palette role is declared once with light-dark(light, dark). Explicit
