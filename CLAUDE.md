@@ -68,9 +68,8 @@ silently in one PR.
 
 ## 6. Current project status
 
-Phase 0 (architecture/docs) is complete. No application code, monorepo
-scaffolding, or Firebase project exists yet. See "Current status" at the
-bottom of `KRYVEX_SOURCE_OF_TRUTH.md` and `PLAN.md` for the phase roadmap.
+Web v1 and the monorepo exist. See "Current status" at the bottom of
+`KRYVEX_SOURCE_OF_TRUTH.md` and `PLAN.md` for the phase roadmap.
 Do not skip ahead into later-phase work (e.g. attachments, autofill, mobile
 biometrics) before the phase it depends on is actually in place — check
 `PLAN.md`'s phase table before starting unscoped work.
