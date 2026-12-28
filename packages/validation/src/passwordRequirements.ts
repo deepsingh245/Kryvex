@@ -1,5 +1,6 @@
 /**
- * Mirrors masterPasswordSchema (packages/validation/src/auth.ts) exactly —
+ * Mirrors masterPasswordSchema (./auth.ts) exactly — shared by web and
+ * mobile so neither checklist can drift from the schema;
  * the Screen 02 checklist must never show a requirement as "met" that the
  * schema wouldn't also accept, or vice versa. Uppercase/lowercase are two
  * separate schema refinements but one combined checklist item, per

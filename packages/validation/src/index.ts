@@ -54,3 +54,6 @@ export type { AttachmentDocumentInput } from "./attachment";
 
 export { userProfileSettingsSchema } from "./userProfile";
 export type { UserProfileSettingsInput } from "./userProfile";
+
+export { evaluateMasterPassword } from "./passwordRequirements";
+export type { PasswordRequirement } from "./passwordRequirements";

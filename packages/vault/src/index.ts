@@ -56,3 +56,10 @@ export {
   sidebarLayoutSchema,
 } from "./sidebarLayout";
 export type { SidebarLayout, SidebarLink } from "./sidebarLayout";
+
+export {
+  decryptPersonalDetails,
+  encryptPersonalDetails,
+  PERSONAL_DETAILS_LIMITS,
+} from "./personalDetails";
+export type { PersonalDetails } from "./personalDetails";

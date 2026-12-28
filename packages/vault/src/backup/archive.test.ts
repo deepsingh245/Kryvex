@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createBackupArchive, openBackupArchive } from "./backupArchive";
+import {
+  createBackupArchive,
+  createBackupArchiveBytes,
+  openBackupArchive,
+} from "./archive";
 
 describe("encrypted Kryvex backup", () => {
   const password = "correct horse battery staple";
@@ -141,4 +145,27 @@ describe("encrypted Kryvex backup", () => {
     expect(opened.items[0]?.content.title).toBe("Note");
     await opened.close();
   }, 60_000);
+
+  it("round trips through the in-memory bytes path used on mobile", async () => {
+    const bytes = await createBackupArchiveBytes(
+      [
+        {
+          ...item,
+          attachments: item.attachments.map((a) => ({
+            ...a,
+            bytes: new TextEncoder().encode("secret attachment"),
+          })),
+        },
+      ],
+      password,
+    );
+    const opened = await openBackupArchive(bytes, password);
+    expect(opened.items[0]?.content.title).toBe("Private file");
+    const entry = opened.items[0]!.attachments[0]!.entry;
+    expect(new TextDecoder().decode(await opened.readAttachment(entry))).toBe(
+      "secret attachment",
+    );
+    await opened.close();
+    await expect(openBackupArchive(bytes, "wrong password!!")).rejects.toThrow();
+  }, 90_000);
 });

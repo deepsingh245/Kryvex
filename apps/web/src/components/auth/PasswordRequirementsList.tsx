@@ -1,5 +1,5 @@
 import { Check, X } from "lucide-react";
-import { evaluateMasterPassword } from "./passwordRequirements";
+import { evaluateMasterPassword } from "@kryvex/validation";
 
 interface PasswordRequirementsListProps {
   password: string;

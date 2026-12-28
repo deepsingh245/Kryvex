@@ -33,8 +33,8 @@ import {
   openBackupArchive,
   type BackupItem,
   type OpenBackup,
-} from "@/lib/backupArchive";
-import { importMatchKey, parsePasswordCsv } from "@/lib/importCsv";
+} from "@kryvex/vault/backup";
+import { importMatchKey, parsePasswordCsv } from "@kryvex/vault/backup";
 import {
   webFirebaseAppCheckOptions,
   webFirebaseConfig,

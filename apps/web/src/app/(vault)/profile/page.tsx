@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { UserRound, Mail, ShieldCheck } from "lucide-react";
-import { decryptBytes, encryptBytes } from "@kryvex/crypto";
 import {
   initializeKryvexFirebase,
   saveEncryptedPersonalDetails,
@@ -10,11 +9,8 @@ import {
 } from "@kryvex/firebase";
 import { Alert, Button, Input, Label } from "@kryvex/ui";
 import { cn } from "@kryvex/ui";
-import {
-  emailSchema,
-  encryptedEnvelopeSchema,
-  masterPasswordSchema,
-} from "@kryvex/validation";
+import { emailSchema, masterPasswordSchema } from "@kryvex/validation";
+import { decryptPersonalDetails, encryptPersonalDetails } from "@kryvex/vault";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { BackLink } from "@/components/layout/BackLink";
 import { PageHero } from "@/components/layout/PageHero";
@@ -67,16 +63,9 @@ export default function ProfilePage() {
       (profile) => {
         try {
           if (profile.personalDetails) {
-            const raw = decryptBytes(
-              key,
-              encryptedEnvelopeSchema.parse(profile.personalDetails),
-            );
-            const details = JSON.parse(new TextDecoder().decode(raw)) as {
-              name?: unknown;
-              phone?: unknown;
-            };
-            setName(typeof details.name === "string" ? details.name : "");
-            setPhone(typeof details.phone === "string" ? details.phone : "");
+            const details = decryptPersonalDetails(key, profile.personalDetails);
+            setName(details.name);
+            setPhone(details.phone);
           }
           setRevision(
             typeof profile.personalDetailsRevision === "number"
@@ -107,14 +96,11 @@ export default function ProfilePage() {
         webFirebaseEmulatorEnv,
         webFirebaseAppCheckOptions,
       ).firestore;
-      const payload = new TextEncoder().encode(
-        JSON.stringify({ name: name.trim(), phone: phone.trim() }),
-      );
       await saveEncryptedPersonalDetails(
         firestore,
         uid,
         revision,
-        encryptBytes(key, payload),
+        encryptPersonalDetails(key, { name, phone }),
       );
       setRevision((current) => Math.max(current, revision + 1));
       setMessage("Personal details saved.");

@@ -1,5 +1,5 @@
 import { Progress, cn } from "@kryvex/ui";
-import { evaluateMasterPassword } from "./passwordRequirements";
+import { evaluateMasterPassword } from "@kryvex/validation";
 
 interface PasswordStrengthMeterProps {
   password: string;

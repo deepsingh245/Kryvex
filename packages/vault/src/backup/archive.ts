@@ -8,6 +8,7 @@ import {
   ZipReader,
   ZipWriter,
   type FileEntry,
+
 } from "@zip.js/zip.js";
 import {
   DEFAULT_KDF_PARAMS,
@@ -24,9 +25,8 @@ import { itemContentSchema, encryptedEnvelopeSchema } from "@kryvex/validation";
 import {
   attachmentEnvelopeToBlob,
   blobToAttachmentEnvelope,
-  sidebarLayoutSchema,
-  type SidebarLayout,
-} from "@kryvex/vault";
+} from "../attachmentCrypto";
+import { sidebarLayoutSchema, type SidebarLayout } from "../sidebarLayout";
 import { z } from "zod";
 
 const HEADER = "header.json";
@@ -80,21 +80,70 @@ export interface BackupItemInput {
   attachments: BackupAttachmentInput[];
 }
 
-/** Only ciphertext leaves this function. ZIP is a container, not encryption. */
+/**
+ * Browser entry point: returns a Blob, or streams into `output` (e.g. a
+ * file-system writable) and returns null. Only ciphertext leaves this
+ * function. ZIP is a container, not encryption.
+ */
 export async function createBackupArchive(
   items: AsyncIterable<BackupItemInput> | BackupItemInput[],
   password: string,
   output?: WritableStream<Uint8Array>,
   sidebarLayout?: SidebarLayout,
 ): Promise<Blob | null> {
+  const blobWriter = output ? null : new BlobWriter("application/octet-stream");
+  await writeBackupArchive(
+    items,
+    password,
+    output ?? blobWriter!,
+    Boolean(output),
+    !output,
+    sidebarLayout,
+  );
+  if (output) return null;
+  const blob = await blobWriter!.getData();
+  if (blob.size > MAX_ARCHIVE_BYTES)
+    throw new Error("Backup exceeds the 250 MB browser download limit.");
+  return blob;
+}
+
+/**
+ * In-memory entry point for React Native (no Blob streaming there): same
+ * archive format, returned as bytes for the caller to write to a private
+ * temp file and hand to the share sheet.
+ */
+export async function createBackupArchiveBytes(
+  items: AsyncIterable<BackupItemInput> | BackupItemInput[],
+  password: string,
+  sidebarLayout?: SidebarLayout,
+): Promise<Uint8Array> {
+  const bytesWriter = new Uint8ArrayWriter();
+  await writeBackupArchive(
+    items,
+    password,
+    bytesWriter,
+    false,
+    true,
+    sidebarLayout,
+  );
+  return await bytesWriter.getData();
+}
+
+async function writeBackupArchive(
+  items: AsyncIterable<BackupItemInput> | BackupItemInput[],
+  password: string,
+  target: ConstructorParameters<typeof ZipWriter>[0],
+  preventClose: boolean,
+  enforceSizeLimit: boolean,
+  sidebarLayout: SidebarLayout | undefined,
+): Promise<void> {
   if (password.length < 12)
     throw new Error("Choose a backup password of at least 12 characters.");
   const salt = generateKdfSalt();
   const key = await deriveBackupKey(password, salt);
-  const blobWriter = output ? null : new BlobWriter("application/octet-stream");
-  const writer = new ZipWriter(output ?? blobWriter!, {
+  const writer = new ZipWriter(target, {
     level: 0,
-    preventClose: Boolean(output),
+    preventClose,
   });
   try {
     await writer.add(
@@ -117,8 +166,8 @@ export async function createBackupArchive(
         if (file.bytes.length > MAX_ATTACHMENT_BYTES)
           throw new Error("An attachment exceeds the 50 MB backup limit.");
         estimatedBytes += file.bytes.length + 1024;
-        if (!output && estimatedBytes > MAX_ARCHIVE_BYTES)
-          throw new Error("Backup exceeds the 250 MB browser download limit.");
+        if (enforceSizeLimit && estimatedBytes > MAX_ARCHIVE_BYTES)
+          throw new Error("Backup exceeds the 250 MB in-memory limit.");
         const entry = `files/${fileNumber++}.bin`;
         try {
           const ciphertext = attachmentEnvelopeToBlob(
@@ -159,11 +208,6 @@ export async function createBackupArchive(
       wipeBytes(manifestBytes);
     }
     await writer.close();
-    if (output) return null;
-    const blob = await blobWriter!.getData();
-    if (blob.size > MAX_ARCHIVE_BYTES)
-      throw new Error("Backup exceeds the 250 MB browser download limit.");
-    return blob;
   } finally {
     wipeBytes(key);
   }
@@ -178,12 +222,18 @@ export interface OpenBackup {
 
 /** Validates shape, entry names and every AEAD tag before returning preview data. */
 export async function openBackupArchive(
-  file: File,
+  source: Blob | Uint8Array,
   password: string,
 ): Promise<OpenBackup> {
-  if (file.size > MAX_IMPORT_BYTES)
+  const size = source instanceof Uint8Array ? source.length : source.size;
+  if (size > MAX_IMPORT_BYTES)
     throw new Error("Backup exceeds the 2 GB import limit.");
-  const reader = new ZipReader(new BlobReader(file), { strictness: "strict" });
+  const reader = new ZipReader(
+    source instanceof Uint8Array
+      ? new Uint8ArrayReader(source)
+      : new BlobReader(source),
+    { strictness: "strict" },
+  );
   let key: Uint8Array | undefined;
   try {
     const all = await reader.getEntries();
