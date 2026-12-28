@@ -8,7 +8,6 @@ import {
   ZipReader,
   ZipWriter,
   type FileEntry,
-
 } from "@zip.js/zip.js";
 import {
   DEFAULT_KDF_PARAMS,

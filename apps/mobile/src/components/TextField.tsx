@@ -55,7 +55,9 @@ export function TextField({
         autoCapitalize="none"
         // Off for every field: keyboards learn from autocorrect input.
         autoCorrect={false}
-        placeholder={placeholder ?? (type === "date" ? "YYYY-MM-DD" : undefined)}
+        placeholder={
+          placeholder ?? (type === "date" ? "YYYY-MM-DD" : undefined)
+        }
         placeholderTextColor={colors.textMuted}
         autoFocus={autoFocus}
         onFocus={() => setFocused(true)}

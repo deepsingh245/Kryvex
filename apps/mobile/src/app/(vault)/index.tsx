@@ -17,10 +17,18 @@ import {
   type SidebarLink,
 } from "@kryvex/vault";
 import { ItemTypeTile } from "@/components/ItemTypeBadge";
-import { LockButton, ThemeToggleButton } from "@/components/layout/HeaderActions";
+import {
+  LockButton,
+  ThemeToggleButton,
+} from "@/components/layout/HeaderActions";
 import { TopBar } from "@/components/layout/TopBar";
 import { Icon } from "@/components/ui/Icon";
-import { Banner, Chip, EmptyState, IconButton } from "@/components/ui/primitives";
+import {
+  Banner,
+  Chip,
+  EmptyState,
+  IconButton,
+} from "@/components/ui/primitives";
 import { Button } from "@/components/Button";
 import { useSidebarLayout } from "@/hooks/useSidebarLayout";
 import { useVaultItems } from "@/hooks/useVaultItems";
@@ -77,7 +85,9 @@ function copyablePassword(item: DecryptedVaultItem): string | null {
 function linkLabel(link: SidebarLink): string {
   return (
     link.label ??
-    (link.kind === "tag" ? link.value : (CATEGORY_NAMES[link.value] ?? link.value))
+    (link.kind === "tag"
+      ? link.value
+      : (CATEGORY_NAMES[link.value] ?? link.value))
   );
 }
 
@@ -236,7 +246,10 @@ export default function HomeScreen() {
         <Chip
           label="All"
           icon="layers"
-          selected={!filtered || (!!query && !tagFilter && !categoryFilter && !favoritesOnly)}
+          selected={
+            !filtered ||
+            (!!query && !tagFilter && !categoryFilter && !favoritesOnly)
+          }
           onPress={clearFilters}
         />
         <Chip
@@ -379,7 +392,10 @@ export default function HomeScreen() {
           const password = copyablePassword(item);
           return (
             <Pressable
-              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+              style={({ pressed }) => [
+                styles.row,
+                pressed && styles.rowPressed,
+              ]}
               onPress={() => router.push(`/item/${item.id}`)}
               accessibilityRole="button"
             >
@@ -387,11 +403,17 @@ export default function HomeScreen() {
               <View style={styles.rowText}>
                 <View style={styles.titleLine}>
                   <Text style={styles.itemTitle} numberOfLines={1}>
-                    {item.decryptFailed ? "Unable to decrypt" : item.content.title}
+                    {item.decryptFailed
+                      ? "Unable to decrypt"
+                      : item.content.title}
                   </Text>
                   {!item.decryptFailed && item.content.pinned && (
                     <View accessible accessibilityLabel="Pinned to top">
-                      <Icon name="map-pin" size={13} color={colors.primarySoft} />
+                      <Icon
+                        name="map-pin"
+                        size={13}
+                        color={colors.primarySoft}
+                      />
                     </View>
                   )}
                 </View>
@@ -406,13 +428,17 @@ export default function HomeScreen() {
                   icon={copiedId === item.id ? "check" : "copy"}
                   label={`Copy password for ${item.decryptFailed ? "item" : item.content.title}`}
                   size={18}
-                  color={copiedId === item.id ? colors.success : colors.textSecondary}
+                  color={
+                    copiedId === item.id ? colors.success : colors.textSecondary
+                  }
                   onPress={() => void quickCopy(item)}
                 />
               )}
               <IconButton
                 icon="star"
-                label={item.favorite ? "Remove from favorites" : "Add to favorites"}
+                label={
+                  item.favorite ? "Remove from favorites" : "Add to favorites"
+                }
                 size={18}
                 color={item.favorite ? colors.warning : colors.textMuted}
                 onPress={() => void toggleFavorite(item.id)}
@@ -455,7 +481,12 @@ const useStyles = makeStyles((c) => ({
     paddingRight: 4,
     minHeight: 46,
   },
-  searchInput: { flex: 1, fontSize: 15, color: c.foreground, paddingVertical: 10 },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    color: c.foreground,
+    paddingVertical: 10,
+  },
   chipRow: { paddingRight: 8, alignItems: "center" },
   group: {
     flexDirection: "row",
@@ -495,7 +526,12 @@ const useStyles = makeStyles((c) => ({
   rowPressed: { backgroundColor: c.surface2 },
   rowText: { flex: 1, gap: 2 },
   titleLine: { flexDirection: "row", alignItems: "center", gap: 6 },
-  itemTitle: { fontSize: 15, fontWeight: "600", color: c.foreground, flexShrink: 1 },
+  itemTitle: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: c.foreground,
+    flexShrink: 1,
+  },
   itemSubtitle: { fontSize: 13, color: c.textSecondary },
   fab: {
     position: "absolute",

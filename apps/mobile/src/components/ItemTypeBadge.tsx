@@ -11,7 +11,11 @@ export function ItemTypeBadge({ type }: { type: ItemType }) {
   const { colors } = useTheme();
   return (
     <View style={styles.badge}>
-      <Icon name={ITEM_TYPE_ICON[type]} size={12} color={colors.textSecondary} />
+      <Icon
+        name={ITEM_TYPE_ICON[type]}
+        size={12}
+        color={colors.textSecondary}
+      />
       <Text style={styles.text}>{ITEM_TYPE_LABELS[type]}</Text>
     </View>
   );

@@ -63,7 +63,10 @@ export default function ProfilePage() {
       (profile) => {
         try {
           if (profile.personalDetails) {
-            const details = decryptPersonalDetails(key, profile.personalDetails);
+            const details = decryptPersonalDetails(
+              key,
+              profile.personalDetails,
+            );
             setName(details.name);
             setPhone(details.phone);
           }

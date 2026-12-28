@@ -15,7 +15,8 @@ export default function VaultLayout() {
   const pathname = usePathname();
 
   if (state.status === "SIGNED_OUT") return <Redirect href="/sign-in" />;
-  if (state.status === "AUTHENTICATED_LOCKED") return <Redirect href="/unlock" />;
+  if (state.status === "AUTHENTICATED_LOCKED")
+    return <Redirect href="/unlock" />;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>

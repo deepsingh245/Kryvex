@@ -118,7 +118,9 @@ export function ActionSheet({
               <Icon
                 name={item.icon}
                 size={18}
-                color={item.destructive ? colors.destructive : colors.foreground}
+                color={
+                  item.destructive ? colors.destructive : colors.foreground
+                }
               />
               <Text
                 style={[

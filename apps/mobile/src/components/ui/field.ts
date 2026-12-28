@@ -28,7 +28,12 @@ export const useFieldStyles = makeStyles((c) => ({
     paddingRight: 4,
     minHeight: 46,
   },
-  inputInRow: { flex: 1, color: c.foreground, fontSize: 15, paddingVertical: 10 },
+  inputInRow: {
+    flex: 1,
+    color: c.foreground,
+    fontSize: 15,
+    paddingVertical: 10,
+  },
   mono: { fontFamily: "monospace" },
   hint: { fontSize: 12, color: c.textMuted },
 }));

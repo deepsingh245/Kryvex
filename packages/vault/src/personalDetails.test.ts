@@ -28,7 +28,10 @@ describe("personal details envelope", () => {
 
   it("rejects overlong values before encrypting", () => {
     expect(() =>
-      encryptPersonalDetails(generateKey(), { name: "x".repeat(101), phone: "" }),
+      encryptPersonalDetails(generateKey(), {
+        name: "x".repeat(101),
+        phone: "",
+      }),
     ).toThrow("Name or phone is too long.");
   });
 });

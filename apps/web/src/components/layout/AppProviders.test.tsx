@@ -78,9 +78,7 @@ describe("AppProviders", () => {
       </AppProviders>,
     );
 
-    expect(screen.getByTestId("vault-provider")).toHaveTextContent(
-      "Marketing",
-    );
+    expect(screen.getByTestId("vault-provider")).toHaveTextContent("Marketing");
     expect(vault.mounts).toBe(1);
   });
 

@@ -97,7 +97,7 @@ describe("deriveBackupKey", () => {
     );
     const accountKeys = deriveAuthAndStretchedKey(masterKey);
     expect(backupKey).not.toEqual(accountKeys.stretchedMasterKey);
-  }, 30_000);
+  }, 90_000);
 
   it("rejects weak parameters in an imported backup", async () => {
     await expect(

@@ -768,7 +768,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     async changeMasterPassword(currentPassword, newPassword) {
       if (state.status !== "UNLOCKED") throw new Error("Vault is locked.");
       const services = getServices();
-      const { profile, authSecret } = await verifyCurrentMaster(currentPassword);
+      const { profile, authSecret } =
+        await verifyCurrentMaster(currentPassword);
       await reauthenticateWithAuthSecret(services.auth, authSecret);
       const salt = generateKdfSalt();
       const { masterKey } = await deriveKdfMaterial(

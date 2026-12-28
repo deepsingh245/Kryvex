@@ -14,10 +14,10 @@
  *    object paths short for the compiler too.
  * macOS/Linux builds are unchanged.
  */
-// eslint-disable-next-line @typescript-eslint/no-require-imports -- Expo config plugins load as CommonJS
 const {
   withAppBuildGradle,
   withProjectBuildGradle,
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- Expo config plugins load as CommonJS
 } = require("expo/config-plugins");
 
 const MARKER = "// kryvex: Windows native build fixes";

@@ -15,7 +15,11 @@ export function PasswordRequirements({ password }: { password: string }) {
   const { colors } = useTheme();
   const { requirements, metCount } = evaluateMasterPassword(password);
   const barColor =
-    metCount >= 4 ? colors.success : metCount >= 2 ? colors.warning : colors.destructive;
+    metCount >= 4
+      ? colors.success
+      : metCount >= 2
+        ? colors.warning
+        : colors.destructive;
   return (
     <View style={styles.root}>
       <View style={styles.meterRow}>
@@ -55,7 +59,13 @@ const useStyles = makeStyles((c) => ({
   meterRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   track: { flex: 1, flexDirection: "row", gap: 4 },
   segment: { flex: 1, height: 5, borderRadius: 3 },
-  strength: { width: 64, fontSize: 12, fontWeight: "600", color: c.textSecondary, textAlign: "right" },
+  strength: {
+    width: 64,
+    fontSize: 12,
+    fontWeight: "600",
+    color: c.textSecondary,
+    textAlign: "right",
+  },
   item: { flexDirection: "row", alignItems: "center", gap: 8 },
   itemText: { fontSize: 13, color: c.textSecondary },
   itemMet: { color: c.foreground },

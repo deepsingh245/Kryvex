@@ -94,7 +94,9 @@ export default function ItemDetailScreen() {
           icon="alert-circle"
           title="Item not found."
           description="It may have been deleted on another device."
-          action={<Button onPress={() => router.replace("/")}>Back to vault</Button>}
+          action={
+            <Button onPress={() => router.replace("/")}>Back to vault</Button>
+          }
         />
       </View>
     );
@@ -135,10 +137,15 @@ export default function ItemDetailScreen() {
           <>
             <IconButton
               icon="star"
-              label={item.favorite ? "Remove from favorites" : "Add to favorites"}
+              label={
+                item.favorite ? "Remove from favorites" : "Add to favorites"
+              }
               color={item.favorite ? colors.warning : colors.textSecondary}
               onPress={() =>
-                void run(() => toggleFavorite(item.id), "Couldn't update favorite.")
+                void run(
+                  () => toggleFavorite(item.id),
+                  "Couldn't update favorite.",
+                )
               }
             />
             {!item.decryptFailed && (
@@ -203,7 +210,11 @@ export default function ItemDetailScreen() {
               const v = (item.content as unknown as Record<string, unknown>)[
                 field.key
               ];
-              return v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0);
+              return (
+                v !== undefined &&
+                v !== "" &&
+                !(Array.isArray(v) && v.length === 0)
+              );
             }) && (
               <Card>
                 {ITEM_TYPE_FIELD_CONFIG[item.type].map((field) => {
@@ -228,7 +239,11 @@ export default function ItemDetailScreen() {
                       return urls.map((url, i) => (
                         <ValueRow
                           key={`${field.key}-${i}`}
-                          label={urls.length > 1 ? `${field.label} ${i + 1}` : field.label}
+                          label={
+                            urls.length > 1
+                              ? `${field.label} ${i + 1}`
+                              : field.label
+                          }
                           value={url}
                         />
                       ));
@@ -355,7 +370,10 @@ export default function ItemDetailScreen() {
             label: item.favorite ? "Remove from favorites" : "Add to favorites",
             icon: "star",
             onPress: () =>
-              void run(() => toggleFavorite(item.id), "Couldn't update favorite."),
+              void run(
+                () => toggleFavorite(item.id),
+                "Couldn't update favorite.",
+              ),
           },
           {
             label: "Delete",
@@ -390,7 +408,12 @@ const useStyles = makeStyles((c) => ({
   container: { padding: 16, gap: 14, paddingBottom: 40 },
   flex: { flex: 1 },
   hero: { flexDirection: "row", alignItems: "center", gap: 14 },
-  heroMeta: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 },
+  heroMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 6,
+  },
   title: { fontSize: 22, fontWeight: "700", color: c.foreground },
   pinnedText: { fontSize: 12, fontWeight: "600", color: c.primarySoft },
   cardTitle: { fontSize: 13, fontWeight: "600", color: c.textSecondary },

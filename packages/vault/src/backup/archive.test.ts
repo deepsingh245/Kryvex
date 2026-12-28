@@ -166,6 +166,8 @@ describe("encrypted Kryvex backup", () => {
       "secret attachment",
     );
     await opened.close();
-    await expect(openBackupArchive(bytes, "wrong password!!")).rejects.toThrow();
+    await expect(
+      openBackupArchive(bytes, "wrong password!!"),
+    ).rejects.toThrow();
   }, 90_000);
 });

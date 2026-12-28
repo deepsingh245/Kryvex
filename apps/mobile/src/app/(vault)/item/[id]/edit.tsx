@@ -24,7 +24,8 @@ export default function EditItemScreen() {
   const tagSuggestions = useMemo(() => {
     const tags = new Set<string>();
     for (const item of items) {
-      if (!item.decryptFailed) for (const tag of item.content.tags) tags.add(tag);
+      if (!item.decryptFailed)
+        for (const tag of item.content.tags) tags.add(tag);
     }
     return Array.from(tags).sort();
   }, [items]);

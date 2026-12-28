@@ -1,7 +1,10 @@
 import { Redirect } from "expo-router";
 import { ScrollView, Text, View } from "react-native";
 import { PasswordGeneratorPanel } from "@/components/PasswordGeneratorPanel";
-import { LockButton, ThemeToggleButton } from "@/components/layout/HeaderActions";
+import {
+  LockButton,
+  ThemeToggleButton,
+} from "@/components/layout/HeaderActions";
 import { TopBar } from "@/components/layout/TopBar";
 import { makeStyles } from "@/providers/ThemeProvider";
 import { useVault } from "@/providers/VaultProvider";

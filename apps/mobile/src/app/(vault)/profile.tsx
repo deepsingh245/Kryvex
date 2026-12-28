@@ -49,8 +49,13 @@ export default function ProfileScreen() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState<Busy>(null);
-  const [message, setMessage] = useState<{ section: string; text: string } | null>(null);
-  const [error, setError] = useState<{ section: string; text: string } | null>(null);
+  const [message, setMessage] = useState<{
+    section: string;
+    text: string;
+  } | null>(null);
+  const [error, setError] = useState<{ section: string; text: string } | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!uid || !key) return;
@@ -60,7 +65,10 @@ export default function ProfileScreen() {
       (profile) => {
         try {
           if (profile.personalDetails) {
-            const details = decryptPersonalDetails(key, profile.personalDetails);
+            const details = decryptPersonalDetails(
+              key,
+              profile.personalDetails,
+            );
             setName(details.name);
             setPhone(details.phone);
           }
@@ -70,7 +78,10 @@ export default function ProfileScreen() {
               : 0,
           );
         } catch {
-          setError({ section: "details", text: "Unable to read personal details." });
+          setError({
+            section: "details",
+            text: "Unable to read personal details.",
+          });
         }
       },
       () => setError({ section: "details", text: "Unable to sync profile." }),
@@ -133,7 +144,8 @@ export default function ProfileScreen() {
     void run(
       "email",
       async () => {
-        if (!requestEmailChange) throw new Error("Email change is unavailable.");
+        if (!requestEmailChange)
+          throw new Error("Email change is unavailable.");
         await requestEmailChange(emailPassword, parsed.data);
         setEmailPassword("");
         return "Verification sent. Open the link in your new inbox, then tap Refresh email.";

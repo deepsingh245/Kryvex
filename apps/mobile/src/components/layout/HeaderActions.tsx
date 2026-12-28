@@ -8,7 +8,9 @@ export function ThemeToggleButton() {
   return (
     <IconButton
       icon={scheme === "dark" ? "sun" : "moon"}
-      label={scheme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+      label={
+        scheme === "dark" ? "Switch to light theme" : "Switch to dark theme"
+      }
       color={colors.textSecondary}
       onPress={() => setPreference(scheme === "dark" ? "light" : "dark")}
     />

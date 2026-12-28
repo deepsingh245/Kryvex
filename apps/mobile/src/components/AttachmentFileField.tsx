@@ -9,7 +9,11 @@ import {
 } from "@/lib/attachmentFiles";
 import { Button } from "./Button";
 
-const BUTTON_ICON = { image: "image", pdf: "file-text", any: "paperclip" } as const;
+const BUTTON_ICON = {
+  image: "image",
+  pdf: "file-text",
+  any: "paperclip",
+} as const;
 
 const BUTTON_LABEL: Record<PickKind, string> = {
   image: "Choose photo",

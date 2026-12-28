@@ -1,6 +1,12 @@
 import { useMemo, useState } from "react";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { secureLogger } from "@kryvex/security";
 import { ITEM_TYPES, type ItemContent, type ItemType } from "@kryvex/types";
 import { ITEM_TYPE_ENABLED, ITEM_TYPE_LABELS } from "@kryvex/ui";
@@ -54,7 +60,8 @@ export default function NewItemScreen() {
   const tagSuggestions = useMemo(() => {
     const tags = new Set<string>();
     for (const item of items) {
-      if (!item.decryptFailed) for (const tag of item.content.tags) tags.add(tag);
+      if (!item.decryptFailed)
+        for (const tag of item.content.tags) tags.add(tag);
     }
     return Array.from(tags).sort();
   }, [items]);
@@ -143,20 +150,24 @@ export default function NewItemScreen() {
         <ScrollView contentContainerStyle={styles.pickerContainer}>
           <Text style={styles.lead}>What do you want to keep safe?</Text>
           <View style={styles.grid}>
-            {ITEM_TYPES.filter((type) => ITEM_TYPE_ENABLED[type]).map((type) => (
-              <Pressable
-                key={type}
-                style={({ pressed }) => [
-                  styles.typeCard,
-                  pressed && styles.typeCardPressed,
-                ]}
-                accessibilityRole="button"
-                onPress={() => setSelectedType(type)}
-              >
-                <ItemTypeTile type={type} size={36} />
-                <Text style={styles.typeCardText}>{ITEM_TYPE_LABELS[type]}</Text>
-              </Pressable>
-            ))}
+            {ITEM_TYPES.filter((type) => ITEM_TYPE_ENABLED[type]).map(
+              (type) => (
+                <Pressable
+                  key={type}
+                  style={({ pressed }) => [
+                    styles.typeCard,
+                    pressed && styles.typeCardPressed,
+                  ]}
+                  accessibilityRole="button"
+                  onPress={() => setSelectedType(type)}
+                >
+                  <ItemTypeTile type={type} size={36} />
+                  <Text style={styles.typeCardText}>
+                    {ITEM_TYPE_LABELS[type]}
+                  </Text>
+                </Pressable>
+              ),
+            )}
           </View>
         </ScrollView>
       </View>
@@ -220,6 +231,11 @@ const useStyles = makeStyles((c) => ({
     padding: 12,
   },
   typeCardPressed: { backgroundColor: c.surface2 },
-  typeCardText: { fontSize: 14, fontWeight: "600", color: c.foreground, flexShrink: 1 },
+  typeCardText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: c.foreground,
+    flexShrink: 1,
+  },
   errorBox: { paddingHorizontal: 16 },
 }));

@@ -29,7 +29,7 @@ All code is written, staged in git (`git add`), **not committed**. Summary
 - Provider: `changeMasterPassword` / `requestEmailChange` /
   `refreshAccountEmail` ported from web; sign-out now clears the AsyncStorage
   item cache. `useVaultItems`: `togglePin`, `loadError`, `createItem(favorite,
-  serverFirst)`.
+serverFirst)`.
 - Shared code moved: `apps/web/src/lib/{backupArchive,importCsv}.ts` →
   `packages/vault/src/backup/` (subpath `@kryvex/vault/backup`);
   `passwordRequirements.ts` → `packages/validation`; new

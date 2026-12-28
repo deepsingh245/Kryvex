@@ -6,7 +6,12 @@ import { Icon, type IconName } from "../ui/Icon";
 
 const TABS: { href: Href; path: string; label: string; icon: IconName }[] = [
   { href: "/", path: "/", label: "Vault", icon: "lock" },
-  { href: "/generator", path: "/generator", label: "Generator", icon: "refresh-cw" },
+  {
+    href: "/generator",
+    path: "/generator",
+    label: "Generator",
+    icon: "refresh-cw",
+  },
   { href: "/settings", path: "/settings", label: "Settings", icon: "settings" },
 ];
 

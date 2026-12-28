@@ -114,7 +114,9 @@ export default function ImportScreen() {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [copyRows, setCopyRows] = useState<Set<number>>(new Set());
   const [archive, setArchive] = useState<OpenBackup | null>(null);
-  const [busy, setBusy] = useState<"pick" | "preview" | "import" | "export" | null>(null);
+  const [busy, setBusy] = useState<
+    "pick" | "preview" | "import" | "export" | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
 
@@ -132,7 +134,6 @@ export default function ImportScreen() {
     },
     [file],
   );
-
 
   if (state.status === "SIGNED_OUT") return <Redirect href="/sign-in" />;
   if (state.status !== "UNLOCKED") return <Redirect href="/unlock" />;
@@ -281,7 +282,9 @@ export default function ImportScreen() {
       return;
     }
     if (backupPassword.length < 12 || backupPassword !== confirmPassword) {
-      setError("Enter and confirm a backup password of at least 12 characters.");
+      setError(
+        "Enter and confirm a backup password of at least 12 characters.",
+      );
       return;
     }
     setBusy("export");
@@ -293,8 +296,7 @@ export default function ImportScreen() {
       const uid = state.user.uid;
       const vek = state.vaultEncryptionKey;
       const profile = (await fetchUserProfileDocument(firestore, uid)) as
-        | Record<string, unknown>
-        | undefined;
+        Record<string, unknown> | undefined;
       if (!profile) throw new Error("Profile is unavailable.");
       const savedSidebarLayout = profile.sidebarLayout
         ? decryptSidebarLayout(
@@ -403,7 +405,9 @@ export default function ImportScreen() {
         keyboardShouldPersistTaps="handled"
       >
         {!isOnline && (
-          <Banner>Connect to the internet before importing or exporting.</Banner>
+          <Banner>
+            Connect to the internet before importing or exporting.
+          </Banner>
         )}
         {error && <Banner tone="error">{error}</Banner>}
         {result && (
@@ -450,7 +454,9 @@ export default function ImportScreen() {
               variant="primary"
               onPress={() => void prepare()}
               loading={busy === "preview"}
-              disabled={!isOnline || loading || (busy !== null && busy !== "preview")}
+              disabled={
+                !isOnline || loading || (busy !== null && busy !== "preview")
+              }
             >
               {busy === "preview" ? "Reading…" : "Preview import"}
             </Button>
@@ -511,7 +517,11 @@ export default function ImportScreen() {
               icon="download"
               onPress={() => void importSelected()}
               loading={busy === "import"}
-              disabled={!isOnline || selectedCount === 0 || (busy !== null && busy !== "import")}
+              disabled={
+                !isOnline ||
+                selectedCount === 0 ||
+                (busy !== null && busy !== "import")
+              }
             >
               {busy === "import"
                 ? "Encrypting & importing…"
@@ -541,7 +551,9 @@ export default function ImportScreen() {
             icon="upload"
             onPress={() => void exportBackup()}
             loading={busy === "export"}
-            disabled={!isOnline || loading || (busy !== null && busy !== "export")}
+            disabled={
+              !isOnline || loading || (busy !== null && busy !== "export")
+            }
           >
             {busy === "export" ? "Encrypting backup…" : "Export backup"}
           </Button>

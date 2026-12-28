@@ -350,7 +350,6 @@ Production builds inject only on HTTPS. The development build adds localhost
 so emulator and form-fixture flows can be tested. See
 `apps/extension/README.md` and its release checklist before packaging.
 
-
 ## 10. Android app: local build and device testing (no Android Studio)
 
 `apps/mobile` is a dev build (`expo prebuild`), not Expo Go: it uses native

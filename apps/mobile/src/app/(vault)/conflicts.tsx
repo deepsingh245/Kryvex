@@ -41,7 +41,9 @@ export default function ConflictsScreen() {
       await resolveConflict(itemId, resolution);
     } catch {
       secureLogger.error("Failed to resolve conflict", { itemId });
-      setError("Couldn't resolve that conflict. Check your connection and try again.");
+      setError(
+        "Couldn't resolve that conflict. Check your connection and try again.",
+      );
     } finally {
       setBusyId(null);
     }

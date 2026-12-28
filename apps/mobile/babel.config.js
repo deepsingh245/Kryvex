@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Babel config is CommonJS */
 /**
  * Expo's default preset, plus one narrow transform for @zip.js/zip.js
  * (encrypted .kryvex backups). zip.js contains `await import(codecURI)` for
@@ -17,14 +16,20 @@ function zipJsDynamicImportToReject({ types: t }) {
         const file = (state.filename || "").replace(/\\/g, "/");
         if (!file.includes("/@zip.js/zip.js/")) return;
         const [arg] = path.node.arguments;
-        if (path.node.callee.type !== "Import" || !arg || t.isStringLiteral(arg))
+        if (
+          path.node.callee.type !== "Import" ||
+          !arg ||
+          t.isStringLiteral(arg)
+        )
           return;
         path.replaceWith(
           t.callExpression(
             t.memberExpression(t.identifier("Promise"), t.identifier("reject")),
             [
               t.newExpression(t.identifier("Error"), [
-                t.stringLiteral("External zip codecs are unavailable on React Native."),
+                t.stringLiteral(
+                  "External zip codecs are unavailable on React Native.",
+                ),
               ]),
             ],
           ),

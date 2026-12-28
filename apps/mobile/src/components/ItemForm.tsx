@@ -317,7 +317,10 @@ export function ItemForm({
             onChange={setNotes}
             rows={3}
           />
-          <CustomFieldsEditor fields={customFields} onChange={setCustomFields} />
+          <CustomFieldsEditor
+            fields={customFields}
+            onChange={setCustomFields}
+          />
         </Card>
 
         {error && <FormMessage>{error}</FormMessage>}
@@ -332,7 +335,11 @@ export function ItemForm({
           </Button>
         </View>
         <View style={styles.flex}>
-          <Button variant="primary" onPress={handleSubmit} disabled={submitting}>
+          <Button
+            variant="primary"
+            onPress={handleSubmit}
+            disabled={submitting}
+          >
             {submitting ? "Saving…" : "Save"}
           </Button>
         </View>
