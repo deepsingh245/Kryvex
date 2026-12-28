@@ -1,22 +1,24 @@
 import { useState } from "react";
-import { Link, useRouter } from "expo-router";
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useRouter } from "expo-router";
+import { ScrollView } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { signUpFormSchema } from "@kryvex/validation";
 import { secureLogger } from "@kryvex/security";
-import { BrandLogo } from "@/components/BrandLogo";
+import { Button } from "@/components/Button";
 import { EmergencyKit } from "@/components/EmergencyKit";
+import { PasswordRequirements } from "@/components/PasswordRequirements";
+import { SecretField } from "@/components/SecretField";
+import { TextField } from "@/components/TextField";
+import { AuthShell, TextLink } from "@/components/layout/AuthShell";
+import { FormMessage } from "@/components/ui/primitives";
+import { yieldToUi } from "@/lib/yieldToUi";
+import { makeStyles } from "@/providers/ThemeProvider";
 import { useVault } from "@/providers/VaultProvider";
 
 export default function SignUpScreen() {
   const { signUp } = useVault();
   const router = useRouter();
+  const styles = useStyles();
   const [email, setEmail] = useState("");
   const [masterPassword, setMasterPassword] = useState("");
   const [confirmMasterPassword, setConfirmMasterPassword] = useState("");
@@ -25,6 +27,7 @@ export default function SignUpScreen() {
   const [recoveryKey, setRecoveryKey] = useState<string | null>(null);
 
   async function handleSubmit() {
+    if (submitting) return;
     setError(null);
     const parsed = signUpFormSchema.safeParse({
       email,
@@ -36,6 +39,7 @@ export default function SignUpScreen() {
       return;
     }
     setSubmitting(true);
+    await yieldToUi();
     try {
       const result = await signUp(
         parsed.data.email,
@@ -47,7 +51,7 @@ export default function SignUpScreen() {
       setConfirmMasterPassword("");
       setRecoveryKey(result.recoveryKey);
     } catch (err) {
-      secureLogger.error("Sign-up failed", { email: parsed.data.email });
+      secureLogger.error("Sign-up failed");
       setError(
         err instanceof Error
           ? err.message
@@ -60,92 +64,60 @@ export default function SignUpScreen() {
 
   if (recoveryKey) {
     return (
-      <ScrollView contentContainerStyle={styles.kitContainer}>
-        <EmergencyKit
-          recoveryKey={recoveryKey}
-          onContinue={() => router.replace("/")}
-        />
-      </ScrollView>
+      <SafeAreaView style={styles.root}>
+        <ScrollView contentContainerStyle={styles.kitContainer}>
+          <EmergencyKit
+            recoveryKey={recoveryKey}
+            onContinue={() => router.replace("/")}
+          />
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <BrandLogo size={52} style={styles.brand} />
-      <Text style={styles.title}>Create your Kryvex vault</Text>
-      <Text style={styles.hint}>
-        Your master password protects your vault. After sign-up you&apos;ll get
-        a one-time Recovery Key — the only way back in if you forget it.
-      </Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        autoComplete="email"
-        autoCapitalize="none"
-        keyboardType="email-address"
-        value={email}
-        onChangeText={setEmail}
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Master password"
-        secureTextEntry
-        autoComplete="new-password"
+    <AuthShell
+      title="Create your vault"
+      subtitle="Your master password protects everything. After sign-up you'll get a one-time Recovery Key — the only way back in if you forget it."
+      footer={
+        <TextLink onPress={() => router.replace("/sign-in")}>
+          Already have a vault? Sign in
+        </TextLink>
+      }
+    >
+      <TextField label="Email" type="email" value={email} onChange={setEmail} />
+      <SecretField
+        label="Master password"
         value={masterPassword}
-        onChangeText={setMasterPassword}
+        onChange={setMasterPassword}
+        copyable={false}
       />
-      <TextInput
-        style={styles.input}
-        placeholder="Confirm master password"
-        secureTextEntry
-        autoComplete="new-password"
+      <PasswordRequirements password={masterPassword} />
+      <SecretField
+        label="Confirm master password"
         value={confirmMasterPassword}
-        onChangeText={setConfirmMasterPassword}
+        onChange={setConfirmMasterPassword}
+        copyable={false}
+        onSubmitEditing={() => void handleSubmit()}
       />
-
-      {error && <Text style={styles.error}>{error}</Text>}
-
-      <TouchableOpacity
-        style={styles.button}
+      {error && <FormMessage>{error}</FormMessage>}
+      <Button
+        variant="primary"
         onPress={() => void handleSubmit()}
-        disabled={submitting}
+        loading={submitting}
       >
-        <Text style={styles.buttonText}>
-          {submitting ? "Creating vault…" : "Create vault"}
-        </Text>
-      </TouchableOpacity>
-
-      <Link href="/sign-in" style={styles.link}>
-        Already have a vault? Sign in
-      </Link>
-    </View>
+        {submitting ? "Creating vault…" : "Create vault"}
+      </Button>
+      {submitting && (
+        <FormMessage tone="muted">
+          Deriving your keys on this phone. This can take a few seconds.
+        </FormMessage>
+      )}
+    </AuthShell>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: "center", padding: 24, gap: 12 },
-  kitContainer: { flexGrow: 1, justifyContent: "center", padding: 24 },
-  brand: { alignSelf: "center", marginBottom: 12 },
-  title: { fontSize: 20, fontWeight: "600" },
-  hint: { fontSize: 13, color: "#6b7280" },
-  input: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 6,
-    padding: 10,
-  },
-  error: { color: "#dc2626", fontSize: 13 },
-  button: {
-    backgroundColor: "#111827",
-    borderRadius: 6,
-    padding: 12,
-    alignItems: "center",
-  },
-  buttonText: { color: "white", fontWeight: "600" },
-  link: {
-    textAlign: "center",
-    color: "#6b7280",
-    textDecorationLine: "underline",
-  },
-});
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.background },
+  kitContainer: { flexGrow: 1, justifyContent: "center", padding: 20 },
+}));

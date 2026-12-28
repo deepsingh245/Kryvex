@@ -1,15 +1,13 @@
 import { useState } from "react";
-import { Link, useRouter } from "expo-router";
-import {
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useRouter } from "expo-router";
 import { signInFormSchema } from "@kryvex/validation";
 import { secureLogger } from "@kryvex/security";
-import { BrandLogo } from "@/components/BrandLogo";
+import { Button } from "@/components/Button";
+import { SecretField } from "@/components/SecretField";
+import { TextField } from "@/components/TextField";
+import { AuthShell, TextLink } from "@/components/layout/AuthShell";
+import { FormMessage } from "@/components/ui/primitives";
+import { logDuration, yieldToUi } from "@/lib/yieldToUi";
 import { useVault } from "@/providers/VaultProvider";
 
 // Deliberately generic — never reveal whether the email or the password was
@@ -25,18 +23,26 @@ export default function SignInScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit() {
+    if (submitting) return;
     setError(null);
     const parsed = signInFormSchema.safeParse({ email, masterPassword });
     if (!parsed.success) {
-      setError(GENERIC_ERROR);
+      setError(
+        !email.trim() || !masterPassword
+          ? "Enter your email and master password."
+          : GENERIC_ERROR,
+      );
       return;
     }
     setSubmitting(true);
+    await yieldToUi();
+    const startedAt = Date.now();
     try {
       await signIn(parsed.data.email, parsed.data.masterPassword);
+      logDuration("sign-in (KDF + auth + unwrap)", startedAt);
       router.replace("/");
     } catch {
-      secureLogger.error("Sign-in failed", { email: parsed.data.email });
+      secureLogger.error("Sign-in failed");
       setError(GENERIC_ERROR);
     } finally {
       setSubmitting(false);
@@ -44,71 +50,48 @@ export default function SignInScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <BrandLogo size={52} style={styles.brand} />
-      <Text style={styles.title}>Sign in to Kryvex</Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        autoComplete="email"
-        autoCapitalize="none"
-        keyboardType="email-address"
+    <AuthShell
+      title="Welcome back"
+      subtitle="Sign in to unlock your encrypted vault."
+      footer={
+        <>
+          <TextLink onPress={() => router.push("/sign-up")}>
+            Need a vault? Create one
+          </TextLink>
+          <TextLink onPress={() => router.push("/recover")}>
+            Forgot master password?
+          </TextLink>
+        </>
+      }
+    >
+      <TextField
+        label="Email"
+        type="email"
         value={email}
-        onChangeText={setEmail}
+        onChange={setEmail}
+        autoFocus
       />
-      <TextInput
-        style={styles.input}
-        placeholder="Master password"
-        secureTextEntry
-        autoComplete="current-password"
+      <SecretField
+        label="Master password"
         value={masterPassword}
-        onChangeText={setMasterPassword}
+        onChange={setMasterPassword}
+        copyable={false}
+        onSubmitEditing={() => void handleSubmit()}
       />
-
-      {error && <Text style={styles.error}>{error}</Text>}
-
-      <TouchableOpacity
-        style={styles.button}
+      {error && <FormMessage>{error}</FormMessage>}
+      <Button
+        variant="primary"
         onPress={() => void handleSubmit()}
-        disabled={submitting}
+        loading={submitting}
       >
-        <Text style={styles.buttonText}>
-          {submitting ? "Signing in…" : "Sign in"}
-        </Text>
-      </TouchableOpacity>
-
-      <Link href="/sign-up" style={styles.link}>
-        Need a vault? Create one
-      </Link>
-      <Link href="/recover" style={styles.link}>
-        Forgot master password?
-      </Link>
-    </View>
+        {submitting ? "Deriving key…" : "Sign in"}
+      </Button>
+      {submitting && (
+        <FormMessage tone="muted">
+          Your master password is stretched on this phone before anything is
+          sent. This can take a few seconds.
+        </FormMessage>
+      )}
+    </AuthShell>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: "center", padding: 24, gap: 12 },
-  brand: { alignSelf: "center", marginBottom: 12 },
-  title: { fontSize: 20, fontWeight: "600" },
-  input: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 6,
-    padding: 10,
-  },
-  error: { color: "#dc2626", fontSize: 13 },
-  button: {
-    backgroundColor: "#111827",
-    borderRadius: 6,
-    padding: 12,
-    alignItems: "center",
-  },
-  buttonText: { color: "white", fontWeight: "600" },
-  link: {
-    textAlign: "center",
-    color: "#6b7280",
-    textDecorationLine: "underline",
-  },
-});

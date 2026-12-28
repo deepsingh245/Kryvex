@@ -26,7 +26,14 @@ export function PrivacyGuard({
   const [covered, setCovered] = useState(AppState.currentState !== "active");
 
   useEffect(() => {
-    void ScreenCapture.preventScreenCaptureAsync().catch(() => undefined);
+    // Development-only escape hatch so `adb exec-out screencap` works during
+    // local UI testing. `__DEV__` is a compile-time false in release bundles,
+    // so Metro strips this whole branch: release builds always protect.
+    const allowDevScreenshots =
+      __DEV__ && process.env.EXPO_PUBLIC_DEV_ALLOW_SCREENSHOTS === "true";
+    if (!allowDevScreenshots) {
+      void ScreenCapture.preventScreenCaptureAsync().catch(() => undefined);
+    }
     if (Platform.OS === "ios") {
       void ScreenCapture.enableAppSwitcherProtectionAsync().catch(
         () => undefined,

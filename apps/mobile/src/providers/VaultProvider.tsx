@@ -39,13 +39,17 @@ import {
   isWrongAuthSecretError,
   observeAuthState,
   reauthenticateWithAuthSecret,
+  reloadAuthenticatedUser,
+  requestVerifiedEmailChange,
   resolveKdfParamsForEmail,
   resolveRecoveryEnvelopeForEmail,
   sendVaultRecoveryEmail,
   signInWithAuthSecret,
   signOutKryvex,
   signUpWithAuthSecret,
+  stageCredentialChange,
   subscribeUserProfileDocument,
+  updateAuthSecret,
   updateUserProfileDocument,
   verifyRecoveryCode,
   type KryvexFirebaseServices,
@@ -71,6 +75,7 @@ import {
 } from "@/lib/biometric";
 import { purgeDecryptedFiles } from "@/lib/attachmentFiles";
 import { clearCopiedSecret } from "@/lib/clipboard";
+import { createAsyncStorageItemStore } from "@/lib/localItemStore";
 import { useAutoLock } from "@/hooks/useAutoLock";
 import { DEFAULT_SETTINGS, VaultSettingsContext } from "./vaultSettings";
 
@@ -139,6 +144,10 @@ async function verifyMasterPassword(
   }
 }
 
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
 /** Wraps the VEK under a fresh Recovery Key — docs/RECOVERY.md §2. */
 function wrapWithNewRecoveryKey(vaultEncryptionKey: Uint8Array): {
   recoveryKey: string;
@@ -186,6 +195,24 @@ interface VaultContextValue {
     recoveryKeyInput: string,
     newMasterPassword: string,
   ) => Promise<{ recoveryKey: string }>;
+  /**
+   * Ported from web (docs/CRYPTOGRAPHIC_ARCHITECTURE.md §4): stages a new
+   * KDF salt + password-wrapped VEK, changes the derived Auth secret, then
+   * promotes the staged values (bumping credentialEpoch so other devices
+   * lock). Clears this phone's biometric copy and locks. Optional so test
+   * doubles can omit it, same as web's context type.
+   */
+  changeMasterPassword?: (
+    currentPassword: string,
+    newPassword: string,
+  ) => Promise<void>;
+  /** Re-verifies the master password, then sends Firebase's verification email. */
+  requestEmailChange?: (
+    currentPassword: string,
+    newEmail: string,
+  ) => Promise<void>;
+  /** Reloads the Auth user; mirrors a verified email change into the profile. */
+  refreshAccountEmail?: () => Promise<string>;
   signOut: () => Promise<void>;
 }
 
@@ -278,6 +305,41 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     settings?.autoLockMinutes ?? DEFAULT_SETTINGS.autoLockMinutes,
     lock,
   );
+
+  // Same as web's verifyCurrentMaster: refuses while a credential change is
+  // staged, fails closed on a wrong password, and returns the derived Auth
+  // secret for reauthentication. Every derived key buffer is wiped.
+  async function verifyCurrentMaster(
+    masterPassword: string,
+  ): Promise<{ profile: KdfParamsRecord; authSecret: string }> {
+    if (state.status !== "UNLOCKED") throw new Error("Vault is locked.");
+    const profile = (await fetchUserProfileDocument(
+      getServices().firestore,
+      state.user.uid,
+    )) as KdfParamsRecord | undefined;
+    if (!profile?.protectedVaultKey || profile.pendingCredentialChange)
+      throw new Error("Account credentials are being updated. Sign in again.");
+    const { masterKey } = await deriveKdfMaterial(
+      masterPassword,
+      hexToBytes(profile.kdfSalt),
+      profile.kdfParams,
+    );
+    const { authSecret, stretchedMasterKey } =
+      deriveAuthAndStretchedKey(masterKey);
+    wipeBytes(masterKey);
+    try {
+      const verifiedKey = decryptBytes(
+        stretchedMasterKey,
+        profile.protectedVaultKey,
+      );
+      wipeBytes(verifiedKey);
+    } catch {
+      throw new Error("Incorrect master password.");
+    } finally {
+      wipeBytes(stretchedMasterKey);
+    }
+    return { profile, authSecret };
+  }
 
   const value: VaultContextValue = {
     state,
@@ -703,7 +765,74 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       return { recoveryKey };
     },
 
+    async changeMasterPassword(currentPassword, newPassword) {
+      if (state.status !== "UNLOCKED") throw new Error("Vault is locked.");
+      const services = getServices();
+      const { profile, authSecret } = await verifyCurrentMaster(currentPassword);
+      await reauthenticateWithAuthSecret(services.auth, authSecret);
+      const salt = generateKdfSalt();
+      const { masterKey } = await deriveKdfMaterial(
+        newPassword,
+        salt,
+        DEFAULT_KDF_PARAMS,
+      );
+      const { authSecret: newAuthSecret, stretchedMasterKey } =
+        deriveAuthAndStretchedKey(masterKey);
+      wipeBytes(masterKey);
+      const pendingSalt = bytesToHex(salt);
+      const pending = {
+        kdfSalt: pendingSalt,
+        kdfParams: DEFAULT_KDF_PARAMS,
+        protectedVaultKey: encryptBytes(
+          stretchedMasterKey,
+          state.vaultEncryptionKey,
+        ),
+      };
+      wipeBytes(stretchedMasterKey);
+      // Stage first: if the Auth update below fails, the old credentials
+      // still work and the staged copy is discarded on the next sign-in.
+      await stageCredentialChange(
+        services.firestore,
+        state.user.uid,
+        profile.kdfSalt,
+        pending,
+      );
+      await updateAuthSecret(services.auth, newAuthSecret);
+      try {
+        await finishCredentialChange(
+          services.firestore,
+          state.user.uid,
+          pendingSalt,
+          true,
+        );
+      } finally {
+        // The biometric copy was enrolled under the old credential epoch.
+        await clearAllBiometric().catch(() => undefined);
+        lock("manual");
+      }
+    },
+
+    async requestEmailChange(currentPassword, newEmail) {
+      const { authSecret } = await verifyCurrentMaster(currentPassword);
+      const services = getServices();
+      await reauthenticateWithAuthSecret(services.auth, authSecret);
+      await requestVerifiedEmailChange(services.auth, normalizeEmail(newEmail));
+    },
+
+    async refreshAccountEmail() {
+      if (state.status !== "UNLOCKED") throw new Error("Vault is locked.");
+      const services = getServices();
+      const email = await reloadAuthenticatedUser(services.auth);
+      if (email && email !== state.user.email) {
+        await updateUserProfileDocument(services.firestore, state.user.uid, {
+          email,
+        });
+      }
+      return email;
+    },
+
     async signOut() {
+      const uid = "user" in state ? state.user.uid : null;
       // Shared-device safety: signing out removes the device-local vault-key
       // copy. Failure is non-fatal because the enrollment marker is removed
       // in clearAllBiometric's finally block and the value remains Keystore-
@@ -711,6 +840,13 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       await clearAllBiometric().catch(() => undefined);
       await clearCopiedSecret();
       purgeDecryptedFiles();
+      // Same as web: drop this account's ciphertext-only offline cache so a
+      // shared phone keeps nothing of the vault after sign-out.
+      if (uid) {
+        await createAsyncStorageItemStore()
+          .clear(uid)
+          .catch(() => undefined);
+      }
       setSettings(undefined);
       await signOutKryvex(getServices().auth);
     },

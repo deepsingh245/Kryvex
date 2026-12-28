@@ -8,7 +8,7 @@ import {
 // see that mock's comment for why.
 import { Text as MockText } from "react-native";
 import type { DecryptedVaultItem } from "@kryvex/vault";
-import EditItemScreen from "./edit";
+import EditItemScreen from "@/app/(vault)/item/[id]/edit";
 import { useVaultItems } from "@/hooks/useVaultItems";
 import { useVault } from "@/providers/VaultProvider";
 
@@ -20,7 +20,12 @@ jest.mock("expo-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => (
     <MockText>{children}</MockText>
   ),
-  useRouter: () => ({ replace: mockReplace, push: jest.fn() }),
+  useRouter: () => ({
+    replace: mockReplace,
+    push: jest.fn(),
+    back: jest.fn(),
+    canGoBack: () => true,
+  }),
   useLocalSearchParams: () => ({ id: "item1" }),
 }));
 
@@ -94,9 +99,11 @@ describe("EditItemScreen", () => {
       createItem: jest.fn(),
       updateItem,
       toggleFavorite: jest.fn(),
+      togglePin: jest.fn(),
       softDeleteItem: jest.fn(),
       isOnline: true,
       conflicts: [],
+      loadError: null,
       resolveConflict: jest.fn(),
     });
 
@@ -141,9 +148,11 @@ describe("EditItemScreen", () => {
       createItem: jest.fn(),
       updateItem: jest.fn(),
       toggleFavorite: jest.fn(),
+      togglePin: jest.fn(),
       softDeleteItem: jest.fn(),
       isOnline: true,
       conflicts: [],
+      loadError: null,
       resolveConflict: jest.fn(),
     });
     await render(<EditItemScreen />);

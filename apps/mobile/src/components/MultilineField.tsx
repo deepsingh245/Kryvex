@@ -1,4 +1,6 @@
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
+import { useTheme } from "@/providers/ThemeProvider";
+import { useFieldStyles } from "./ui/field";
 
 export interface MultilineFieldProps {
   label: string;
@@ -13,28 +15,20 @@ export function MultilineField({
   onChange,
   rows = 4,
 }: MultilineFieldProps) {
+  const styles = useFieldStyles();
+  const { colors } = useTheme();
   return (
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
-        style={[styles.input, { minHeight: rows * 20 }]}
+        style={[styles.input, { minHeight: rows * 22 }]}
         value={value}
         onChangeText={onChange}
         multiline
         textAlignVertical="top"
+        placeholderTextColor={colors.textMuted}
         accessibilityLabel={label}
       />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { gap: 4 },
-  label: { fontSize: 13, fontWeight: "500" },
-  input: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 6,
-    padding: 10,
-  },
-});

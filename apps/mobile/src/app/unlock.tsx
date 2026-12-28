@@ -1,19 +1,16 @@
 import { useEffect, useState } from "react";
-import { Link, Redirect, useRouter } from "expo-router";
-import {
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Redirect, useRouter } from "expo-router";
 import { secureLogger } from "@kryvex/security";
-import { BrandLogo } from "@/components/BrandLogo";
+import { Button } from "@/components/Button";
+import { SecretField } from "@/components/SecretField";
+import { AuthShell, TextLink } from "@/components/layout/AuthShell";
+import { FormMessage } from "@/components/ui/primitives";
 import { hasBiometricEnrollment } from "@/lib/biometric";
+import { logDuration, yieldToUi } from "@/lib/yieldToUi";
 import { useVault } from "@/providers/VaultProvider";
 
 export default function UnlockScreen() {
-  const { state, unlock, unlockWithBiometric } = useVault();
+  const { state, unlock, unlockWithBiometric, signOut } = useVault();
   const router = useRouter();
   const [masterPassword, setMasterPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -51,8 +48,11 @@ export default function UnlockScreen() {
       return;
     }
     setSubmitting(true);
+    await yieldToUi();
+    const startedAt = Date.now();
     try {
       await unlock(masterPassword);
+      logDuration("unlock (KDF + unwrap)", startedAt);
       router.replace("/");
     } catch {
       secureLogger.error("Unlock failed");
@@ -84,82 +84,48 @@ export default function UnlockScreen() {
       : null;
 
   return (
-    <View style={styles.container}>
-      <BrandLogo size={52} style={styles.brand} />
-      <Text style={styles.title}>Unlock your vault</Text>
-      {user && <Text style={styles.hint}>Signed in as {user.email}</Text>}
-
-      <TextInput
-        style={styles.input}
-        placeholder="Master password"
-        secureTextEntry
-        autoFocus
-        autoComplete="current-password"
+    <AuthShell
+      title="Unlock your vault"
+      subtitle={user ? `Signed in as ${user.email}` : undefined}
+      footer={
+        <>
+          <TextLink onPress={() => router.push("/recover")}>
+            Forgot master password?
+          </TextLink>
+          <TextLink onPress={() => void signOut()}>
+            Use a different account
+          </TextLink>
+        </>
+      }
+    >
+      <SecretField
+        label="Master password"
         value={masterPassword}
-        onChangeText={setMasterPassword}
+        onChange={setMasterPassword}
+        copyable={false}
+        autoFocus={!biometricEnrolled}
+        onSubmitEditing={() => void handleSubmit()}
       />
-
-      {error && <Text style={styles.error}>{error}</Text>}
-
-      <TouchableOpacity
-        style={styles.button}
+      {error && <FormMessage>{error}</FormMessage>}
+      <Button
+        variant="primary"
+        icon="unlock"
         onPress={() => void handleSubmit()}
-        disabled={submitting}
+        loading={submitting}
+        disabled={biometricBusy}
       >
-        <Text style={styles.buttonText}>
-          {submitting ? "Unlocking…" : "Unlock"}
-        </Text>
-      </TouchableOpacity>
-
+        {submitting ? "Deriving key…" : "Unlock"}
+      </Button>
       {biometricEnrolled && (
-        <TouchableOpacity
-          style={styles.biometricButton}
+        <Button
+          icon="smartphone"
           onPress={() => void handleBiometric()}
-          disabled={biometricBusy || submitting}
+          loading={biometricBusy}
+          disabled={submitting}
         >
-          <Text style={styles.biometricButtonText}>
-            {biometricBusy ? "Waiting for fingerprint…" : "Use fingerprint"}
-          </Text>
-        </TouchableOpacity>
+          {biometricBusy ? "Waiting for fingerprint…" : "Use fingerprint"}
+        </Button>
       )}
-
-      <Link href="/recover" style={styles.link}>
-        Forgot master password?
-      </Link>
-    </View>
+    </AuthShell>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: "center", padding: 24, gap: 12 },
-  brand: { alignSelf: "center", marginBottom: 12 },
-  title: { fontSize: 20, fontWeight: "600" },
-  hint: { fontSize: 13, color: "#6b7280" },
-  input: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 6,
-    padding: 10,
-  },
-  error: { color: "#dc2626", fontSize: 13 },
-  button: {
-    backgroundColor: "#111827",
-    borderRadius: 6,
-    padding: 12,
-    alignItems: "center",
-  },
-  buttonText: { color: "white", fontWeight: "600" },
-  biometricButton: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 6,
-    padding: 12,
-    alignItems: "center",
-  },
-  biometricButtonText: { color: "#111827", fontWeight: "600" },
-  link: {
-    textAlign: "center",
-    color: "#6b7280",
-    textDecorationLine: "underline",
-  },
-});

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Share, StyleSheet, Switch, Text, View } from "react-native";
+import { Share, Switch, Text, View } from "react-native";
+import { makeStyles } from "@/providers/ThemeProvider";
 import { copySecret } from "@/lib/clipboard";
 import { useEffectiveSettings } from "@/providers/vaultSettings";
 import { Button } from "./Button";
@@ -33,6 +34,7 @@ function kitText(recoveryKey: string): string {
  * the user decides where the kit goes; nothing is written to app storage.
  */
 export function EmergencyKit({ recoveryKey, onContinue }: EmergencyKitProps) {
+  const styles = useStyles();
   const [acknowledged, setAcknowledged] = useState(false);
   const { clipboardClearSeconds } = useEffectiveSettings();
 
@@ -97,23 +99,24 @@ export function EmergencyKit({ recoveryKey, onContinue }: EmergencyKitProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   container: { gap: 12 },
-  title: { fontSize: 20, fontWeight: "600" },
-  hint: { fontSize: 14, color: "#6b7280", lineHeight: 20 },
+  title: { fontSize: 20, fontWeight: "600", color: c.foreground },
+  hint: { fontSize: 14, color: c.textSecondary, lineHeight: 20 },
   key: {
     fontFamily: "monospace",
     fontSize: 15,
+    color: c.foreground,
     lineHeight: 22,
     borderWidth: 1,
-    borderColor: "#d1d5db",
+    borderColor: c.borderStrong,
     borderRadius: 6,
-    backgroundColor: "#f9fafb",
+    backgroundColor: c.surface2,
     padding: 12,
   },
   row: { flexDirection: "row", gap: 8 },
   flex: { flex: 1 },
-  warning: { fontSize: 12, color: "#6b7280" },
+  warning: { fontSize: 12, color: c.textSecondary },
   ackRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  ackText: { flex: 1, fontSize: 13, color: "#374151", lineHeight: 18 },
-});
+  ackText: { flex: 1, fontSize: 13, color: c.textSecondary, lineHeight: 18 },
+}));

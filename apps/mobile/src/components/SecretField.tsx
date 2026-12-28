@@ -1,13 +1,10 @@
-import { useState } from "react";
-import {
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Text, TextInput, View } from "react-native";
 import { copySecret } from "@/lib/clipboard";
+import { useTheme } from "@/providers/ThemeProvider";
 import { useEffectiveSettings } from "@/providers/vaultSettings";
+import { IconButton } from "./ui/primitives";
+import { useFieldStyles } from "./ui/field";
 
 export interface SecretFieldProps {
   label: string;
@@ -15,6 +12,10 @@ export interface SecretFieldProps {
   onChange?: (value: string) => void;
   readOnly?: boolean;
   required?: boolean;
+  /** Hide the copy button (e.g. master-password entry). */
+  copyable?: boolean;
+  autoFocus?: boolean;
+  onSubmitEditing?: () => void;
 }
 
 // Copy clears the clipboard after the account's clipboardClearSeconds, but
@@ -24,13 +25,30 @@ export function SecretField({
   value,
   onChange,
   readOnly,
+  copyable = true,
+  autoFocus,
+  onSubmitEditing,
 }: SecretFieldProps) {
+  const styles = useFieldStyles();
+  const { colors } = useTheme();
   const [revealed, setRevealed] = useState(false);
+  const [copied, setCopied] = useState(false);
   const { clipboardClearSeconds } = useEffectiveSettings();
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    },
+    [],
+  );
 
   async function handleCopy() {
     try {
       await copySecret(value, clipboardClearSeconds);
+      setCopied(true);
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 1500);
     } catch {
       // Clipboard can be unavailable/denied — no-op; no secret is exposed
       // either way.
@@ -40,52 +58,44 @@ export function SecretField({
   return (
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
-      <View style={styles.row}>
+      <View style={styles.inputRow}>
         <TextInput
-          style={styles.input}
+          style={[styles.inputInRow, revealed && styles.mono]}
           value={value}
           onChangeText={onChange}
           editable={!readOnly}
           secureTextEntry={!revealed}
           autoCapitalize="none"
+          autoCorrect={false}
+          autoFocus={autoFocus}
+          onSubmitEditing={onSubmitEditing}
+          importantForAutofill="no"
+          placeholderTextColor={colors.textMuted}
           accessibilityLabel={label}
         />
-        <TouchableOpacity
-          style={styles.smallButton}
+        <IconButton
+          icon={revealed ? "eye-off" : "eye"}
+          label={revealed ? "Hide" : "Reveal"}
+          size={18}
+          color={colors.textSecondary}
           onPress={() => setRevealed((r) => !r)}
-        >
-          <Text style={styles.smallButtonText}>
-            {revealed ? "Hide" : "Reveal"}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.smallButton}
-          onPress={() => void handleCopy()}
-        >
-          <Text style={styles.smallButtonText}>Copy</Text>
-        </TouchableOpacity>
+        />
+        {copyable && (
+          <IconButton
+            icon={copied ? "check" : "copy"}
+            label="Copy"
+            size={18}
+            color={copied ? colors.success : colors.textSecondary}
+            disabled={!value}
+            onPress={() => void handleCopy()}
+          />
+        )}
       </View>
+      {copied ? (
+        <Text style={styles.hint} accessibilityLiveRegion="polite">
+          Copied. Clears in {clipboardClearSeconds}s.
+        </Text>
+      ) : null}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { gap: 4 },
-  label: { fontSize: 13, fontWeight: "500" },
-  row: { flexDirection: "row", alignItems: "center", gap: 6 },
-  input: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 6,
-    padding: 10,
-  },
-  smallButton: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  smallButtonText: { fontSize: 12, fontWeight: "600" },
-});

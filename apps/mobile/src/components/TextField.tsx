@@ -1,4 +1,7 @@
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { useState } from "react";
+import { Text, TextInput, View } from "react-native";
+import { useTheme } from "@/providers/ThemeProvider";
+import { useFieldStyles } from "./ui/field";
 
 export interface TextFieldProps {
   label: string;
@@ -7,6 +10,9 @@ export interface TextFieldProps {
   type?: "text" | "email" | "url" | "date" | "number";
   required?: boolean;
   autoComplete?: string;
+  placeholder?: string;
+  autoFocus?: boolean;
+  hint?: string;
 }
 
 const KEYBOARD_TYPE: Record<
@@ -31,29 +37,32 @@ export function TextField({
   value,
   onChange,
   type = "text",
+  placeholder,
+  autoFocus,
+  hint,
 }: TextFieldProps) {
+  const styles = useFieldStyles();
+  const { colors } = useTheme();
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
-        style={styles.input}
+        style={[styles.input, focused && styles.inputFocused]}
         value={value}
         onChangeText={onChange}
         keyboardType={KEYBOARD_TYPE[type]}
         autoCapitalize="none"
+        // Off for every field: keyboards learn from autocorrect input.
+        autoCorrect={false}
+        placeholder={placeholder ?? (type === "date" ? "YYYY-MM-DD" : undefined)}
+        placeholderTextColor={colors.textMuted}
+        autoFocus={autoFocus}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         accessibilityLabel={label}
       />
+      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { gap: 4 },
-  label: { fontSize: 13, fontWeight: "500" },
-  input: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 6,
-    padding: 10,
-  },
-});

@@ -1,20 +1,33 @@
-import { useState } from "react";
-import { Link, Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { useMemo, useState } from "react";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import { ActivityIndicator, View } from "react-native";
 import { secureLogger } from "@kryvex/security";
 import type { ItemContent } from "@kryvex/types";
 import { ITEM_TYPE_LABELS } from "@kryvex/ui";
+import { Button } from "@/components/Button";
 import { ItemForm } from "@/components/ItemForm";
+import { TopBar } from "@/components/layout/TopBar";
+import { EmptyState, FormMessage } from "@/components/ui/primitives";
 import { useVaultItems } from "@/hooks/useVaultItems";
+import { makeStyles, useTheme } from "@/providers/ThemeProvider";
 import { useVault } from "@/providers/VaultProvider";
 
 export default function EditItemScreen() {
   const { state } = useVault();
   const router = useRouter();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { items, loading, updateItem } = useVaultItems();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const tagSuggestions = useMemo(() => {
+    const tags = new Set<string>();
+    for (const item of items) {
+      if (!item.decryptFailed) for (const tag of item.content.tags) tags.add(tag);
+    }
+    return Array.from(tags).sort();
+  }, [items]);
 
   if (state.status === "SIGNED_OUT") return <Redirect href="/sign-in" />;
   if (state.status === "AUTHENTICATED_LOCKED")
@@ -23,7 +36,7 @@ export default function EditItemScreen() {
   if (state.status !== "UNLOCKED" || loading) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.hint}>Loading…</Text>
+        <ActivityIndicator color={colors.primarySoft} />
       </View>
     );
   }
@@ -32,15 +45,19 @@ export default function EditItemScreen() {
 
   if (!item || item.decryptFailed) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.hint}>
-          {item
-            ? "This item cannot be edited (unable to decrypt)."
-            : "Item not found."}
-        </Text>
-        <Link href="/" style={styles.link}>
-          Back to vault
-        </Link>
+      <View style={styles.root}>
+        <TopBar title="Edit" back />
+        <EmptyState
+          icon="alert-circle"
+          title={
+            item
+              ? "This item cannot be edited (unable to decrypt)."
+              : "Item not found."
+          }
+          action={
+            <Button onPress={() => router.replace("/")}>Back to vault</Button>
+          }
+        />
       </View>
     );
   }
@@ -60,30 +77,36 @@ export default function EditItemScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Edit {ITEM_TYPE_LABELS[item.type]}</Text>
+    <View style={styles.root}>
+      <TopBar
+        title={`Edit ${ITEM_TYPE_LABELS[item.type]}`}
+        subtitle={item.content.title}
+        back
+      />
+      {error && (
+        <View style={styles.errorBox}>
+          <FormMessage>{error}</FormMessage>
+        </View>
+      )}
       <ItemForm
         type={item.type}
         initialContent={item.content}
         onSubmit={(content) => void handleSubmit(content)}
         onCancel={() => router.replace(`/item/${item.id}`)}
         submitting={submitting}
+        tagSuggestions={tagSuggestions}
       />
-      {error && <Text style={styles.error}>{error}</Text>}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.background },
   centered: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 12,
+    backgroundColor: c.background,
   },
-  hint: { fontSize: 14, color: "#6b7280" },
-  link: { fontSize: 13, textDecorationLine: "underline" },
-  container: { flex: 1, paddingTop: 16, gap: 8 },
-  title: { fontSize: 20, fontWeight: "600", paddingHorizontal: 16 },
-  error: { color: "#dc2626", fontSize: 13, paddingHorizontal: 16 },
-});
+  errorBox: { paddingHorizontal: 16 },
+}));

@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 // see that mock's comment for why.
 import { Text as MockText } from "react-native";
 import type { DecryptedVaultItem } from "@kryvex/vault";
-import HomeScreen from "./index";
+import HomeScreen from "@/app/(vault)/index";
 import { useVaultItems } from "@/hooks/useVaultItems";
 import { useSidebarLayout } from "@/hooks/useSidebarLayout";
 import { useVault } from "@/providers/VaultProvider";
@@ -76,9 +76,11 @@ function mockVaultItems(
     loading: false,
     isOnline: true,
     conflicts: [],
+    loadError: null,
     createItem: jest.fn(),
     updateItem: jest.fn(),
     toggleFavorite: jest.fn(),
+    togglePin: jest.fn(),
     softDeleteItem: jest.fn(),
     resolveConflict: jest.fn(),
     ...overrides,
@@ -206,7 +208,7 @@ describe("HomeScreen", () => {
     });
     mockVaultItems({ items: [loginItem()], toggleFavorite });
     await render(<HomeScreen />);
-    await fireEvent.press(screen.getByText("☆"));
+    await fireEvent.press(screen.getByLabelText("Add to favorites"));
     expect(toggleFavorite).toHaveBeenCalledWith("item1");
   });
 
@@ -234,7 +236,7 @@ describe("HomeScreen", () => {
       ],
     });
     await render(<HomeScreen />);
-    const banner = screen.getByText(/sync/i);
+    const banner = screen.getByText(/sync conflicts/i);
     expect(banner).toBeTruthy();
     await fireEvent.press(banner);
     expect(mockRouterPush).toHaveBeenCalledWith("/conflicts");

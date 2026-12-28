@@ -1,10 +1,15 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
 import { Text as MockText } from "react-native";
-import RecoverConfirmScreen from "./recover-confirm";
+import RecoverConfirmScreen from "@/app/recover-confirm";
 import { useVault } from "@/providers/VaultProvider";
 
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ replace: jest.fn() }),
+  useRouter: () => ({ replace: jest.fn(), push: jest.fn() }),
   Link: ({ children }: { children: React.ReactNode }) => (
     <MockText>{children}</MockText>
   ),
@@ -55,10 +60,14 @@ describe("RecoverConfirmScreen", () => {
       "OLD-KEY",
       STRONG_PASSWORD,
     );
-    expect(recoverVault).toHaveBeenCalledWith(
-      "code123",
-      "OLD-KEY",
-      STRONG_PASSWORD,
+    // The handler yields one frame (so the busy state paints before the
+    // Argon2id work) before calling recoverVault.
+    await waitFor(() =>
+      expect(recoverVault).toHaveBeenCalledWith(
+        "code123",
+        "OLD-KEY",
+        STRONG_PASSWORD,
+      ),
     );
     expect(await screen.findByTestId("recovery-key")).toHaveTextContent(
       "NEW-KEY",

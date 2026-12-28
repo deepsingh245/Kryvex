@@ -1,12 +1,6 @@
-import { useState } from "react";
-import { Link, Redirect, useRouter } from "expo-router";
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useMemo, useState } from "react";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { secureLogger } from "@kryvex/security";
 import { ITEM_TYPES, type ItemContent, type ItemType } from "@kryvex/types";
 import { ITEM_TYPE_ENABLED, ITEM_TYPE_LABELS } from "@kryvex/ui";
@@ -16,6 +10,11 @@ import {
   type AttachmentUploadFormValues,
 } from "@/components/AttachmentUploadForm";
 import { ItemForm } from "@/components/ItemForm";
+import { ItemTypeTile } from "@/components/ItemTypeBadge";
+import { TopBar } from "@/components/layout/TopBar";
+import { FormMessage } from "@/components/ui/primitives";
+import { makeStyles, useTheme } from "@/providers/ThemeProvider";
+import { radius } from "@/theme/tokens";
 import { useCreateAttachment } from "@/hooks/useAttachments";
 import { newItemId, useVaultItems } from "@/hooks/useVaultItems";
 import { useVault } from "@/providers/VaultProvider";
@@ -37,9 +36,28 @@ function isAttachmentFormType(type: ItemType): type is AttachmentFormType {
 export default function NewItemScreen() {
   const { state } = useVault();
   const router = useRouter();
-  const { createItem } = useVaultItems();
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const params = useLocalSearchParams<{ type?: string }>();
+  const { createItem, items } = useVaultItems();
   const createAttachment = useCreateAttachment();
-  const [selectedType, setSelectedType] = useState<ItemType | null>(null);
+  // ?type= skips the picker when the caller already implies a category
+  // (web parity, decisions log "Add flow skips the type picker").
+  const presetType = (ITEM_TYPES as readonly string[]).includes(
+    params.type ?? "",
+  )
+    ? (params.type as ItemType)
+    : null;
+  const [selectedType, setSelectedType] = useState<ItemType | null>(
+    presetType && ITEM_TYPE_ENABLED[presetType] ? presetType : null,
+  );
+  const tagSuggestions = useMemo(() => {
+    const tags = new Set<string>();
+    for (const item of items) {
+      if (!item.decryptFailed) for (const tag of item.content.tags) tags.add(tag);
+    }
+    return Array.from(tags).sort();
+  }, [items]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,7 +67,7 @@ export default function NewItemScreen() {
   if (state.status !== "UNLOCKED") {
     return (
       <View style={styles.centered}>
-        <Text style={styles.hint}>Loading…</Text>
+        <ActivityIndicator color={colors.primarySoft} />
       </View>
     );
   }
@@ -120,70 +138,88 @@ export default function NewItemScreen() {
 
   if (!selectedType) {
     return (
-      <ScrollView contentContainerStyle={styles.pickerContainer}>
-        <Text style={styles.title}>Add an item</Text>
-        <View style={styles.grid}>
-          {ITEM_TYPES.filter((type) => ITEM_TYPE_ENABLED[type]).map((type) => (
-            <TouchableOpacity
-              key={type}
-              style={styles.typeCard}
-              onPress={() => setSelectedType(type)}
-            >
-              <Text style={styles.typeCardText}>{ITEM_TYPE_LABELS[type]}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        <Link href="/" style={styles.cancelLink}>
-          Cancel
-        </Link>
-      </ScrollView>
+      <View style={styles.root}>
+        <TopBar title="Add an item" back />
+        <ScrollView contentContainerStyle={styles.pickerContainer}>
+          <Text style={styles.lead}>What do you want to keep safe?</Text>
+          <View style={styles.grid}>
+            {ITEM_TYPES.filter((type) => ITEM_TYPE_ENABLED[type]).map((type) => (
+              <Pressable
+                key={type}
+                style={({ pressed }) => [
+                  styles.typeCard,
+                  pressed && styles.typeCardPressed,
+                ]}
+                accessibilityRole="button"
+                onPress={() => setSelectedType(type)}
+              >
+                <ItemTypeTile type={type} size={36} />
+                <Text style={styles.typeCardText}>{ITEM_TYPE_LABELS[type]}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </ScrollView>
+      </View>
     );
   }
 
+  const backToPicker = () =>
+    presetType ? router.back() : setSelectedType(null);
+
   return (
-    <View style={styles.formContainer}>
-      <Text style={styles.title}>Add {ITEM_TYPE_LABELS[selectedType]}</Text>
+    <View style={styles.root}>
+      <TopBar title={`Add ${ITEM_TYPE_LABELS[selectedType]}`} back />
+      {error && (
+        <View style={styles.errorBox}>
+          <FormMessage>{error}</FormMessage>
+        </View>
+      )}
       {isAttachmentFormType(selectedType) ? (
         <AttachmentUploadForm
           type={selectedType}
           onSubmit={(values) =>
             void handleAttachmentSubmit(selectedType, values)
           }
-          onCancel={() => setSelectedType(null)}
+          onCancel={backToPicker}
           submitting={submitting}
         />
       ) : (
         <ItemForm
           type={selectedType}
           onSubmit={(content) => void handleSubmit(content)}
-          onCancel={() => setSelectedType(null)}
+          onCancel={backToPicker}
           submitting={submitting}
+          tagSuggestions={tagSuggestions}
         />
       )}
-      {error && <Text style={styles.error}>{error}</Text>}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  centered: { flex: 1, alignItems: "center", justifyContent: "center" },
-  hint: { fontSize: 14, color: "#6b7280" },
-  pickerContainer: { flexGrow: 1, padding: 24, gap: 16 },
-  formContainer: { flex: 1, padding: 16, gap: 8 },
-  title: { fontSize: 20, fontWeight: "600" },
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.background },
+  centered: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: c.background,
+  },
+  pickerContainer: { padding: 16, gap: 14, paddingBottom: 32 },
+  lead: { fontSize: 14, color: c.textSecondary },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   typeCard: {
-    width: "47%",
+    width: "48%",
+    flexGrow: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: c.card,
     borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 8,
-    padding: 16,
+    borderColor: c.border,
+    borderRadius: radius.lg,
+    padding: 12,
   },
-  typeCardText: { fontSize: 14, fontWeight: "600" },
-  cancelLink: {
-    fontSize: 13,
-    color: "#6b7280",
-    textDecorationLine: "underline",
-  },
-  error: { color: "#dc2626", fontSize: 13, paddingHorizontal: 16 },
-});
+  typeCardPressed: { backgroundColor: c.surface2 },
+  typeCardText: { fontSize: 14, fontWeight: "600", color: c.foreground, flexShrink: 1 },
+  errorBox: { paddingHorizontal: 16 },
+}));

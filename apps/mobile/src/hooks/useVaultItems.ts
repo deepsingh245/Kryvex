@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useTransition } from "react";
+import { useEffect, useMemo, useReducer, useState, useTransition } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 // See providers/VaultProvider.tsx's identical import for the rationale of
 // importing getReactNativePersistence from the scoped "@firebase/auth"
@@ -129,14 +129,21 @@ export interface UseVaultItemsResult {
   loading: boolean;
   isOnline: boolean;
   conflicts: DecryptedSyncConflict[];
+  /** Set when the live listener fails; cleared on its next update (web parity). */
+  loadError: string | null;
   createItem: (
     type: ItemType,
     content: ItemContent,
     attachmentRefs?: string[],
     id?: string,
+    favorite?: boolean,
+    /** Confirm on Firestore before caching (bulk import, same as web). */
+    serverFirst?: boolean,
   ) => Promise<string>;
   updateItem: (id: string, content: ItemContent) => Promise<void>;
   toggleFavorite: (id: string) => Promise<void>;
+  /** Flips the encrypted content.pinned flag (same as web). */
+  togglePin: (id: string) => Promise<void>;
   softDeleteItem: (id: string) => Promise<void>;
   resolveConflict: (
     itemId: string,
@@ -162,6 +169,7 @@ export function useVaultItems(): UseVaultItemsResult {
   // Same react-hooks/set-state-in-effect rationale as web's hook: an async
   // transition, not a raw setState call synchronously in the effect body.
   const [loading, startTransition] = useTransition();
+  const [loadError, setLoadError] = useState<string | null>(null);
   const isOnline = useOnlineStatus();
   const localStore = useMemo(() => createAsyncStorageItemStore(), []);
 
@@ -218,6 +226,7 @@ export function useVaultItems(): UseVaultItemsResult {
         uid,
         (rawDocs) => {
           if (cancelled) return;
+          setLoadError(null);
           const validDocs: VaultItemDocument[] = [];
           for (const raw of rawDocs) {
             const parsed = vaultItemDocumentSchema.safeParse(raw);
@@ -242,6 +251,11 @@ export function useVaultItems(): UseVaultItemsResult {
           secureLogger.error("Vault item listener failed", {
             message: String(error),
           });
+          if (!cancelled) {
+            setLoadError(
+              "Unable to sync your vault right now. Showing the last saved copy.",
+            );
+          }
         },
       );
       if (cancelled) unsubscribe();
@@ -387,8 +401,16 @@ export function useVaultItems(): UseVaultItemsResult {
     loading,
     isOnline,
     conflicts,
+    loadError,
 
-    async createItem(type, content, attachmentRefs = [], presetId) {
+    async createItem(
+      type,
+      content,
+      attachmentRefs = [],
+      presetId,
+      favorite = false,
+      serverFirst = false,
+    ) {
       const { uid, vaultEncryptionKey } = requireUnlocked();
       const id = presetId ?? newItemId();
       content = withPasswordChangeDate(undefined, content);
@@ -404,11 +426,32 @@ export function useVaultItems(): UseVaultItemsResult {
         createdAt: null,
         updatedAt: null,
         deleted: false,
-        favorite: false,
+        favorite,
         wrappedItemKey,
         encryptedData,
         attachmentRefs,
       };
+      if (serverFirst) {
+        // Bulk import must not claim an item was imported while its write is
+        // only in the in-memory pending queue — confirm on Firestore first,
+        // then populate the encrypted local cache (web parity).
+        await createVaultItem(
+          getServices().firestore,
+          uid,
+          id,
+          envelope as unknown as Record<string, unknown>,
+        );
+        dispatchCache({
+          type: "ITEM_UPSERTED",
+          item: { ...envelope, decryptFailed: false, content },
+        });
+        try {
+          await localStore.putMany(uid, [envelope]);
+        } catch {
+          secureLogger.error("Imported item local cache write failed", { id });
+        }
+        return id;
+      }
       dispatchCache({
         type: "ITEM_UPSERTED",
         item: { ...envelope, decryptFailed: false, content },
@@ -472,6 +515,16 @@ export function useVaultItems(): UseVaultItemsResult {
         item: { ...existing, ...envelope },
       });
       await writeAndTrack(uid, envelope, "update");
+    },
+
+    async togglePin(id) {
+      const existing = cache.items.find((i) => i.id === id);
+      if (!existing || existing.decryptFailed)
+        throw new Error("Item unavailable.");
+      await result.updateItem(id, {
+        ...existing.content,
+        pinned: !existing.content.pinned,
+      });
     },
 
     async softDeleteItem(id) {

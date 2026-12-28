@@ -7,7 +7,7 @@ import {
 // Aliased to MockText so it's usable inside the jest.mock() factory below —
 // see that mock's comment for why.
 import { Text as MockText } from "react-native";
-import NewItemScreen from "./new";
+import NewItemScreen from "@/app/(vault)/item/new";
 import { useVaultItems } from "@/hooks/useVaultItems";
 import { useVault } from "@/providers/VaultProvider";
 
@@ -19,7 +19,13 @@ jest.mock("expo-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => (
     <MockText>{children}</MockText>
   ),
-  useRouter: () => ({ replace: mockReplace, push: jest.fn() }),
+  useRouter: () => ({
+    replace: mockReplace,
+    push: jest.fn(),
+    back: jest.fn(),
+    canGoBack: () => true,
+  }),
+  useLocalSearchParams: () => ({}),
 }));
 
 jest.mock("@/providers/VaultProvider", () => ({
@@ -83,9 +89,11 @@ describe("NewItemScreen", () => {
       createItem: jest.fn(),
       updateItem: jest.fn(),
       toggleFavorite: jest.fn(),
+      togglePin: jest.fn(),
       softDeleteItem: jest.fn(),
       isOnline: true,
       conflicts: [],
+      loadError: null,
       resolveConflict: jest.fn(),
     });
     await render(<NewItemScreen />);
@@ -183,9 +191,11 @@ describe("NewItemScreen", () => {
       createItem,
       updateItem: jest.fn(),
       toggleFavorite: jest.fn(),
+      togglePin: jest.fn(),
       softDeleteItem: jest.fn(),
       isOnline: true,
       conflicts: [],
+      loadError: null,
       resolveConflict: jest.fn(),
     });
     await render(<NewItemScreen />);

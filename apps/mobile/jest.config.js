@@ -1,7 +1,11 @@
 /** @type {import('jest').Config} */
 module.exports = {
   preset: "jest-expo",
-  testPathIgnorePatterns: ["/node_modules/", "/.expo/"],
+  testPathIgnorePatterns: ["/node_modules/", "/.expo/", "/android/"],
+  // android/ is the generated native project (expo prebuild) — its build
+  // output must not feed Jest's module map.
+  modulePathIgnorePatterns: ["<rootDir>/android/"],
+  setupFiles: ["<rootDir>/jest.setup.js"],
   // jest-expo's own transformIgnorePatterns (see its jest-preset.js) doesn't
   // allow-list @noble — @kryvex/crypto and @kryvex/password-generator both
   // pull in @noble/hashes, which ships pure ESM with no CJS build, so Jest

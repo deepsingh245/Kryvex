@@ -1,12 +1,17 @@
 import { useState } from "react";
-import { StyleSheet, Switch, Text, View } from "react-native";
-import * as Clipboard from "expo-clipboard";
+import { Text, View } from "react-native";
 import {
   DEFAULT_GENERATOR_OPTIONS,
   generatePassword,
   type GeneratePasswordOptions,
 } from "@kryvex/password-generator";
+import { copySecret } from "@/lib/clipboard";
+import { makeStyles, useTheme } from "@/providers/ThemeProvider";
+import { useEffectiveSettings } from "@/providers/vaultSettings";
+import { radius } from "@/theme/tokens";
+import { BooleanField } from "./BooleanField";
 import { Button } from "./Button";
+import { FormMessage, IconButton } from "./ui/primitives";
 
 export interface PasswordGeneratorPanelProps {
   // Present when embedded (e.g. in the Login form's password SecretField);
@@ -19,21 +24,28 @@ const MIN_LENGTH = 8;
 const MAX_LENGTH = 128;
 
 // +/- stepper instead of a native range slider — avoids a new native
-// dependency for this pass (see plan §1).
+// dependency. Copy goes through copySecret, so the clipboard auto-clears
+// like every other vault copy (web fixed the same gap in Phase 8w).
 export function PasswordGeneratorPanel({ onUse }: PasswordGeneratorPanelProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { clipboardClearSeconds } = useEffectiveSettings();
   const [options, setOptions] = useState<GeneratePasswordOptions>(
     DEFAULT_GENERATOR_OPTIONS,
   );
   const [password, setPassword] = useState(() =>
     generatePassword(DEFAULT_GENERATOR_OPTIONS),
   );
+  const [message, setMessage] = useState<string | null>(null);
 
   function regenerate(next: GeneratePasswordOptions = options) {
     try {
       setPassword(generatePassword(next));
+      setMessage(null);
     } catch {
       // Every character set disabled — leave the last valid password
       // displayed rather than clearing it to an empty/invalid value.
+      setMessage("Turn on at least one character set.");
     }
   }
 
@@ -45,117 +57,151 @@ export function PasswordGeneratorPanel({ onUse }: PasswordGeneratorPanelProps) {
 
   async function handleCopy() {
     try {
-      await Clipboard.setStringAsync(password);
+      await copySecret(password, clipboardClearSeconds);
+      setMessage(`Copied. Clears in ${clipboardClearSeconds}s.`);
     } catch {
-      // Clipboard can be unavailable/denied — no-op.
+      setMessage("Couldn't copy. Try again.");
     }
   }
 
   return (
     <View style={styles.container}>
-      <Text style={styles.password}>{password}</Text>
+      <View style={styles.passwordBox}>
+        <Text style={styles.password} selectable={false}>
+          {password}
+        </Text>
+      </View>
 
       <View style={styles.row}>
-        <Button onPress={() => regenerate()}>Regenerate</Button>
-        <Button onPress={() => void handleCopy()}>Copy</Button>
-        {onUse && (
-          <Button variant="primary" onPress={() => onUse(password)}>
-            Use
+        <View style={styles.flex}>
+          <Button icon="refresh-cw" onPress={() => regenerate()}>
+            Regenerate
           </Button>
-        )}
+        </View>
+        <View style={styles.flex}>
+          <Button icon="copy" onPress={() => void handleCopy()}>
+            Copy
+          </Button>
+        </View>
+      </View>
+      {onUse && (
+        <Button variant="primary" onPress={() => onUse(password)}>
+          Use
+        </Button>
+      )}
+      {message && (
+        <FormMessage tone={message.startsWith("Copied") ? "success" : "error"}>
+          {message}
+        </FormMessage>
+      )}
+
+      <View style={styles.lengthRow}>
+        <Text style={styles.lengthLabel}>Length</Text>
+        <View style={styles.stepper}>
+          <IconButton
+            icon="minus"
+            label="Shorter"
+            disabled={options.length <= MIN_LENGTH}
+            color={colors.foreground}
+            onPress={() =>
+              update({
+                length: Math.max(MIN_LENGTH, options.length - LENGTH_STEP),
+              })
+            }
+          />
+          <Text style={styles.lengthValue} accessibilityLiveRegion="polite">
+            {options.length}
+          </Text>
+          <IconButton
+            icon="plus"
+            label="Longer"
+            disabled={options.length >= MAX_LENGTH}
+            color={colors.foreground}
+            onPress={() =>
+              update({
+                length: Math.min(MAX_LENGTH, options.length + LENGTH_STEP),
+              })
+            }
+          />
+        </View>
       </View>
 
-      <View style={styles.row}>
-        <Button
-          disabled={options.length <= MIN_LENGTH}
-          onPress={() =>
-            update({
-              length: Math.max(MIN_LENGTH, options.length - LENGTH_STEP),
-            })
-          }
-        >
-          -
-        </Button>
-        <Text style={styles.lengthLabel}>Length: {options.length}</Text>
-        <Button
-          disabled={options.length >= MAX_LENGTH}
-          onPress={() =>
-            update({
-              length: Math.min(MAX_LENGTH, options.length + LENGTH_STEP),
-            })
-          }
-        >
-          +
-        </Button>
+      <View style={styles.toggles}>
+        <BooleanField
+          label="Lowercase (a-z)"
+          checked={options.includeLowercase}
+          onChange={(v) => update({ includeLowercase: v })}
+        />
+        <BooleanField
+          label="Uppercase (A-Z)"
+          checked={options.includeUppercase}
+          onChange={(v) => update({ includeUppercase: v })}
+        />
+        <BooleanField
+          label="Numbers (0-9)"
+          checked={options.includeDigits}
+          onChange={(v) => update({ includeDigits: v })}
+        />
+        <BooleanField
+          label="Symbols (!@#)"
+          checked={options.includeSymbols}
+          onChange={(v) => update({ includeSymbols: v })}
+        />
+        <BooleanField
+          label="Exclude ambiguous"
+          description="Skips look-alikes such as l, 1, O and 0."
+          checked={options.excludeAmbiguous}
+          onChange={(v) => update({ excludeAmbiguous: v })}
+        />
       </View>
-
-      <ToggleRow
-        label="a-z"
-        value={options.includeLowercase}
-        onChange={(v) => update({ includeLowercase: v })}
-      />
-      <ToggleRow
-        label="A-Z"
-        value={options.includeUppercase}
-        onChange={(v) => update({ includeUppercase: v })}
-      />
-      <ToggleRow
-        label="0-9"
-        value={options.includeDigits}
-        onChange={(v) => update({ includeDigits: v })}
-      />
-      <ToggleRow
-        label="!@#"
-        value={options.includeSymbols}
-        onChange={(v) => update({ includeSymbols: v })}
-      />
-      <ToggleRow
-        label="Exclude ambiguous"
-        value={options.excludeAmbiguous}
-        onChange={(v) => update({ excludeAmbiguous: v })}
-      />
     </View>
   );
 }
 
-function ToggleRow({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: boolean;
-  onChange: (value: boolean) => void;
-}) {
-  return (
-    <View style={styles.toggleRow}>
-      <Text style={styles.toggleLabel}>{label}</Text>
-      <Switch value={value} onValueChange={onChange} />
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   container: {
-    gap: 10,
+    gap: 12,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
-    borderRadius: 8,
-    padding: 12,
+    borderColor: c.border,
+    backgroundColor: c.card,
+    borderRadius: radius.lg,
+    padding: 14,
+  },
+  passwordBox: {
+    backgroundColor: c.surface2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.border,
+    padding: 14,
   },
   password: {
     fontFamily: "monospace",
-    fontSize: 15,
-    backgroundColor: "#f3f4f6",
-    borderRadius: 6,
-    padding: 8,
+    fontSize: 17,
+    lineHeight: 24,
+    color: c.foreground,
   },
-  row: { flexDirection: "row", gap: 8, alignItems: "center" },
-  lengthLabel: { fontSize: 13, fontWeight: "500" },
-  toggleRow: {
+  row: { flexDirection: "row", gap: 10 },
+  flex: { flex: 1 },
+  lengthRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  toggleLabel: { fontSize: 13 },
-});
+  lengthLabel: { fontSize: 15, fontWeight: "500", color: c.foreground },
+  stepper: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: radius.md,
+  },
+  lengthValue: {
+    minWidth: 36,
+    textAlign: "center",
+    fontSize: 16,
+    fontWeight: "600",
+    color: c.foreground,
+  },
+  toggles: { gap: 14 },
+}));

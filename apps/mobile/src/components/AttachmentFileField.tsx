@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { makeStyles } from "@/providers/ThemeProvider";
 import { secureLogger } from "@kryvex/security";
 import {
   AttachmentTooLargeError,
@@ -7,6 +8,8 @@ import {
   type PickKind,
 } from "@/lib/attachmentFiles";
 import { Button } from "./Button";
+
+const BUTTON_ICON = { image: "image", pdf: "file-text", any: "paperclip" } as const;
 
 const BUTTON_LABEL: Record<PickKind, string> = {
   image: "Choose photo",
@@ -38,6 +41,7 @@ export function AttachmentFileField({
   onError,
   disabled,
 }: AttachmentFileFieldProps) {
+  const styles = useStyles();
   async function handlePick(kind: PickKind) {
     onError(null);
     try {
@@ -64,7 +68,13 @@ export function AttachmentFileField({
           {value.size !== undefined && (
             <Text style={styles.meta}>{formatBytes(value.size)}</Text>
           )}
-          <Button onPress={() => onChange(null)} disabled={disabled}>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="x"
+            onPress={() => onChange(null)}
+            disabled={disabled}
+          >
             Remove
           </Button>
         </View>
@@ -75,6 +85,7 @@ export function AttachmentFileField({
               key={kind}
               onPress={() => void handlePick(kind)}
               disabled={disabled}
+              icon={BUTTON_ICON[kind]}
             >
               {BUTTON_LABEL[kind]}
             </Button>
@@ -85,11 +96,21 @@ export function AttachmentFileField({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   container: { gap: 6 },
-  label: { fontSize: 13, fontWeight: "500" },
+  label: { fontSize: 13, fontWeight: "600", color: c.textSecondary },
   buttons: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chosen: { flexDirection: "row", alignItems: "center", gap: 8 },
-  fileName: { flex: 1, fontSize: 14, color: "#111827" },
-  meta: { fontSize: 12, color: "#6b7280" },
-});
+  chosen: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surface2,
+    borderRadius: 12,
+    paddingLeft: 12,
+    paddingVertical: 4,
+  },
+  fileName: { flex: 1, fontSize: 14, color: c.foreground },
+  meta: { fontSize: 12, color: c.textSecondary },
+}));

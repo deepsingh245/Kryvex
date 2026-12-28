@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 // see that mock's comment for why.
 import { Text as MockText } from "react-native";
 import type { DecryptedVaultItem } from "@kryvex/vault";
-import ItemDetailScreen from "./index";
+import ItemDetailScreen from "@/app/(vault)/item/[id]/index";
 import { useVaultItems } from "@/hooks/useVaultItems";
 import { useVault } from "@/providers/VaultProvider";
 
@@ -109,9 +109,11 @@ function setup(
     createItem: jest.fn(),
     updateItem: jest.fn(),
     toggleFavorite: jest.fn(),
+    togglePin: jest.fn(),
     softDeleteItem: jest.fn(),
     isOnline: true,
     conflicts: [],
+    loadError: null,
     resolveConflict: jest.fn(),
     ...overrides,
   });
@@ -141,7 +143,7 @@ describe("ItemDetailScreen", () => {
     const toggleFavorite = jest.fn();
     setup([loginItem()], { toggleFavorite });
     await render(<ItemDetailScreen />);
-    await fireEvent.press(screen.getByText("☆"));
+    await fireEvent.press(screen.getByLabelText("Add to favorites"));
     expect(toggleFavorite).toHaveBeenCalledWith("item1");
   });
 });

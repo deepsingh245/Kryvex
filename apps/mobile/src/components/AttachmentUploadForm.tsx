@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
+import { makeStyles } from "@/providers/ThemeProvider";
 import type { CustomField } from "@kryvex/types";
 import type { PickedFile, PickKind } from "@/lib/attachmentFiles";
 import { AttachmentFileField } from "./AttachmentFileField";
 import { Button } from "./Button";
+import { Card } from "./ui/primitives";
 import { CustomFieldsEditor } from "./CustomFieldsEditor";
 import { MultilineField } from "./MultilineField";
 import { TagsInput } from "./TagsInput";
@@ -45,6 +47,7 @@ export function AttachmentUploadForm({
   onCancel: () => void;
   submitting?: boolean;
 }) {
+  const styles = useStyles();
   const [title, setTitle] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
@@ -81,40 +84,44 @@ export function AttachmentUploadForm({
       contentContainerStyle={styles.form}
       keyboardShouldPersistTaps="handled"
     >
-      <TextField label="Title" value={title} onChange={setTitle} />
-      <TagsInput
-        label="Tags"
-        values={tags}
-        onChange={setTags}
-        placeholder="Add a tag"
-      />
-      <AttachmentFileField
-        label={isGovernmentId ? "Front" : "File"}
-        kinds={KINDS[type]}
-        value={file}
-        onChange={setFile}
-        onError={setError}
-        disabled={submitting}
-      />
-      {isGovernmentId && (
-        <>
-          <AttachmentFileField
-            label="Back (optional)"
-            kinds={KINDS[type]}
-            value={backFile}
-            onChange={setBackFile}
-            onError={setError}
-            disabled={submitting}
-          />
-          <MultilineField
-            label="Notes"
-            value={notes}
-            onChange={setNotes}
-            rows={3}
-          />
-        </>
-      )}
-      <CustomFieldsEditor fields={customFields} onChange={setCustomFields} />
+      <Card>
+        <TextField label="Title" value={title} onChange={setTitle} />
+        <AttachmentFileField
+          label={isGovernmentId ? "Front" : "File"}
+          kinds={KINDS[type]}
+          value={file}
+          onChange={setFile}
+          onError={setError}
+          disabled={submitting}
+        />
+        {isGovernmentId && (
+          <>
+            <AttachmentFileField
+              label="Back (optional)"
+              kinds={KINDS[type]}
+              value={backFile}
+              onChange={setBackFile}
+              onError={setError}
+              disabled={submitting}
+            />
+            <MultilineField
+              label="Notes"
+              value={notes}
+              onChange={setNotes}
+              rows={3}
+            />
+          </>
+        )}
+      </Card>
+      <Card>
+        <TagsInput
+          label="Tags"
+          values={tags}
+          onChange={setTags}
+          placeholder="Add a tag"
+        />
+        <CustomFieldsEditor fields={customFields} onChange={setCustomFields} />
+      </Card>
       <Text style={styles.hint}>
         Files are encrypted on this phone before upload. Max 50 MB each.
       </Text>
@@ -122,20 +129,30 @@ export function AttachmentUploadForm({
       {error && <Text style={styles.error}>{error}</Text>}
 
       <View style={styles.actions}>
-        <Button variant="primary" onPress={handleSubmit} disabled={submitting}>
-          {submitting ? "Encrypting & uploading…" : "Upload"}
-        </Button>
-        <Button onPress={onCancel} disabled={submitting}>
-          Cancel
-        </Button>
+        <View style={styles.flex}>
+          <Button onPress={onCancel} disabled={submitting}>
+            Cancel
+          </Button>
+        </View>
+        <View style={styles.flex}>
+          <Button
+            variant="primary"
+            icon="upload"
+            onPress={handleSubmit}
+            loading={submitting}
+          >
+            {submitting ? "Encrypting & uploading…" : "Upload"}
+          </Button>
+        </View>
       </View>
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  form: { gap: 14, padding: 16 },
-  hint: { fontSize: 12, color: "#6b7280" },
-  error: { color: "#dc2626", fontSize: 13 },
-  actions: { flexDirection: "row", gap: 8 },
-});
+const useStyles = makeStyles((c) => ({
+  form: { gap: 16, padding: 16, paddingBottom: 32 },
+  hint: { fontSize: 12, color: c.textSecondary },
+  error: { color: c.destructive, fontSize: 13 },
+  actions: { flexDirection: "row", gap: 10 },
+  flex: { flex: 1 },
+}));

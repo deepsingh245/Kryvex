@@ -1,11 +1,8 @@
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ScrollView, Text, TextInput, View } from "react-native";
+import { makeStyles, useTheme } from "@/providers/ThemeProvider";
+import { radius } from "@/theme/tokens";
+import { Chip, IconButton } from "./ui/primitives";
+import { useFieldStyles } from "./ui/field";
 import type { CustomField, CustomFieldType } from "@kryvex/types";
 import { randomId } from "@/lib/randomId";
 import { BooleanField } from "./BooleanField";
@@ -40,6 +37,9 @@ export function CustomFieldsEditor({
   fields,
   onChange,
 }: CustomFieldsEditorProps) {
+  const styles = useStyles();
+  const field = useFieldStyles();
+  const { colors } = useTheme();
   function update(index: number, patch: Partial<CustomField>) {
     const next = [...fields];
     next[index] = { ...next[index]!, ...patch };
@@ -60,21 +60,25 @@ export function CustomFieldsEditor({
   return (
     <View style={styles.container}>
       <Text style={styles.heading}>Custom fields</Text>
-      {fields.map((field, index) => (
-        <View key={field.id} style={styles.row}>
+      {fields.map((entry, index) => (
+        <View key={entry.id} style={styles.row}>
           <View style={styles.labelRow}>
             <TextInput
-              style={styles.labelInput}
-              value={field.label}
+              style={[field.input, styles.labelInput]}
+              value={entry.label}
               placeholder="Label"
+              placeholderTextColor={colors.textMuted}
+              accessibilityLabel="Field label"
+              autoCorrect={false}
               onChangeText={(label) => update(index, { label })}
             />
-            <TouchableOpacity
+            <IconButton
+              icon="trash-2"
+              label="Remove"
+              size={18}
+              color={colors.destructive}
               onPress={() => remove(index)}
-              style={styles.removeButton}
-            >
-              <Text style={styles.removeButtonText}>Remove</Text>
-            </TouchableOpacity>
+            />
           </View>
 
           {/* Field-type picker reuses the tag-chip interaction pattern
@@ -82,61 +86,50 @@ export function CustomFieldsEditor({
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View style={styles.typeChipRow}>
               {CUSTOM_FIELD_TYPES.map((type) => (
-                <TouchableOpacity
+                <Chip
                   key={type}
-                  style={[
-                    styles.typeChip,
-                    field.type === type && styles.typeChipSelected,
-                  ]}
+                  label={type}
+                  selected={entry.type === type}
                   onPress={() => update(index, { type })}
-                >
-                  <Text
-                    style={[
-                      styles.typeChipText,
-                      field.type === type && styles.typeChipTextSelected,
-                    ]}
-                  >
-                    {type}
-                  </Text>
-                </TouchableOpacity>
+                />
               ))}
             </View>
           </ScrollView>
 
-          {field.type === "secret" || field.type === "totp" ? (
+          {entry.type === "secret" || entry.type === "totp" ? (
             <SecretField
               label="Value"
-              value={field.value}
+              value={entry.value}
               onChange={(value) => update(index, { value })}
             />
-          ) : field.type === "multiline" ? (
+          ) : entry.type === "multiline" ? (
             <MultilineField
               label="Value"
-              value={field.value}
+              value={entry.value}
               onChange={(value) => update(index, { value })}
             />
-          ) : field.type === "boolean" ? (
+          ) : entry.type === "boolean" ? (
             <BooleanField
               label="Value"
-              checked={field.value === "true"}
+              checked={entry.value === "true"}
               onChange={(checked) => update(index, { value: String(checked) })}
             />
-          ) : field.type === "date" ? (
+          ) : entry.type === "date" ? (
             <DateField
               label="Value"
-              value={field.value}
+              value={entry.value}
               onChange={(value) => update(index, { value })}
             />
           ) : (
             <TextField
               label="Value"
-              value={field.value}
+              value={entry.value}
               type={
-                field.type === "email"
+                entry.type === "email"
                   ? "email"
-                  : field.type === "url"
+                  : entry.type === "url"
                     ? "url"
-                    : field.type === "number"
+                    : entry.type === "number"
                       ? "number"
                       : "text"
               }
@@ -145,46 +138,25 @@ export function CustomFieldsEditor({
           )}
         </View>
       ))}
-      <Button onPress={add}>+ Add field</Button>
+      <Button onPress={add} icon="plus">
+        Add field
+      </Button>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   container: { gap: 10 },
-  heading: { fontSize: 14, fontWeight: "600" },
+  heading: { fontSize: 13, fontWeight: "600", color: c.textSecondary },
   row: {
-    gap: 8,
+    gap: 10,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
-    borderRadius: 8,
-    padding: 10,
+    borderColor: c.border,
+    backgroundColor: c.surface2,
+    borderRadius: radius.md,
+    padding: 12,
   },
   labelRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  labelInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 6,
-    padding: 8,
-  },
-  removeButton: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  removeButtonText: { fontSize: 12, fontWeight: "600" },
-  typeChipRow: { flexDirection: "row", gap: 6 },
-  typeChip: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  typeChipSelected: { backgroundColor: "#111827", borderColor: "#111827" },
-  typeChipText: { fontSize: 12 },
-  typeChipTextSelected: { color: "white" },
-});
+  labelInput: { flex: 1 },
+  typeChipRow: { flexDirection: "row" },
+}));

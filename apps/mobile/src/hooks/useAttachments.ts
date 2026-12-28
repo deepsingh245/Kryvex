@@ -36,6 +36,13 @@ function getServices() {
   );
 }
 
+/** Plaintext already in memory (e.g. restored from an encrypted backup). */
+export interface InMemoryFile {
+  bytes: Uint8Array;
+  name: string;
+  mimeType: string;
+}
+
 /**
  * RN counterpart of apps/web's useCreateAttachment — see docs/DATA_MODEL.md
  * §3. Encrypts the picked file on-device, uploads only ciphertext, then
@@ -46,16 +53,18 @@ export function useCreateAttachment() {
   const { state } = useVault();
 
   return async function createAttachment(
-    picked: PickedFile,
+    picked: PickedFile | InMemoryFile,
     itemId: string,
   ): Promise<string> {
     if (state.status !== "UNLOCKED") throw new Error("Vault is locked.");
     const uid = state.user.uid;
     const { vaultEncryptionKey } = state;
 
-    const fileBytes = await readPickedFile(picked);
+    const fileBytes =
+      "bytes" in picked ? picked.bytes : await readPickedFile(picked);
     const { wrappedAttachmentKey, encryptedData, encryptedFileName } =
       encryptAttachment(vaultEncryptionKey, fileBytes, picked.name);
+    const sizeBytes = fileBytes.length;
     // Plaintext is no longer needed once encrypted.
     fileBytes.fill(0);
 
@@ -71,7 +80,7 @@ export function useCreateAttachment() {
       deleted: false,
       wrappedAttachmentKey,
       mimeType: picked.mimeType,
-      sizeBytes: fileBytes.length,
+      sizeBytes,
       storagePath: `users/${uid}/attachments/${attachmentId}`,
       encryptedFileName,
     });

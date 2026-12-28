@@ -1,8 +1,16 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import SettingsScreen from "./settings";
+import SettingsScreen from "@/app/(vault)/settings";
 import { useVault } from "@/providers/VaultProvider";
 
-jest.mock("expo-router", () => ({ Redirect: () => null }));
+jest.mock("expo-router", () => ({
+  Redirect: () => null,
+  useRouter: () => ({
+    push: jest.fn(),
+    replace: jest.fn(),
+    back: jest.fn(),
+    canGoBack: () => true,
+  }),
+}));
 jest.mock("expo-clipboard", () => ({
   setStringAsync: jest.fn(),
   getStringAsync: jest.fn(),

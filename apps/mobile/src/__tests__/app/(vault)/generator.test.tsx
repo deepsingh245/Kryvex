@@ -4,11 +4,17 @@ import { render, screen } from "@testing-library/react-native";
 // out-of-scope variable unless its name starts with "mock" (case
 // insensitive); capitalized so JSX still treats it as a component.
 import { Text as MockText } from "react-native";
-import GeneratorScreen from "./generator";
+import GeneratorScreen from "@/app/(vault)/generator";
 import { useVault } from "@/providers/VaultProvider";
 
 jest.mock("expo-router", () => ({
   Redirect: () => null,
+  useRouter: () => ({
+    push: jest.fn(),
+    replace: jest.fn(),
+    back: jest.fn(),
+    canGoBack: () => true,
+  }),
   // Real Link renders as Text; a mock returning bare children crashes RN's
   // "Text strings must be rendered within a <Text>" invariant whenever the
   // mocked Link sits inside a View.

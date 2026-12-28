@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Link } from "expo-router";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { useRouter } from "expo-router";
 import { secureLogger } from "@kryvex/security";
 import { emailSchema } from "@kryvex/validation";
-import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/Button";
+import { TextField } from "@/components/TextField";
+import { AuthShell, TextLink } from "@/components/layout/AuthShell";
+import { FormMessage } from "@/components/ui/primitives";
 import { useVault } from "@/providers/VaultProvider";
 
 /**
@@ -14,6 +15,7 @@ import { useVault } from "@/providers/VaultProvider";
  */
 export default function RecoverScreen() {
   const { sendRecoveryEmail } = useVault();
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
@@ -39,82 +41,59 @@ export default function RecoverScreen() {
     }
   }
 
+  const backToSignIn = (
+    <TextLink onPress={() => router.replace("/sign-in")}>
+      Back to sign in
+    </TextLink>
+  );
+
   if (sent) {
     return (
-      <View style={styles.container}>
-        <BrandLogo size={52} style={styles.brand} />
-        <Text style={styles.title}>Check your email</Text>
-        <Text style={styles.hint}>
-          If an account exists for {email.trim()}, we&apos;ve sent a recovery
-          link. Open it on any device to finish in the browser, or copy the link
-          and paste it here.
-        </Text>
-        <Link href="/recover-confirm" style={styles.primaryLink}>
+      <AuthShell
+        title="Check your email"
+        subtitle={`If an account exists for ${email.trim()}, we've sent a recovery link. Open it on any device to finish in the browser, or copy the link and paste it here.`}
+        footer={backToSignIn}
+      >
+        <Button
+          variant="primary"
+          icon="link"
+          onPress={() => router.push("/recover-confirm")}
+        >
           I have the link — continue here
-        </Link>
-        <Link href="/sign-in" style={styles.link}>
-          Back to sign in
-        </Link>
-      </View>
+        </Button>
+      </AuthShell>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <BrandLogo size={52} style={styles.brand} />
-      <Text style={styles.title}>Recover your vault</Text>
-      <Text style={styles.hint}>
-        You&apos;ll need access to your email and your Emergency Kit&apos;s
-        Recovery Key. Neither one alone is enough.
-      </Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        autoComplete="email"
-        autoCapitalize="none"
-        keyboardType="email-address"
+    <AuthShell
+      title="Recover your vault"
+      subtitle="You'll need access to your email and your Emergency Kit's Recovery Key. Neither one alone is enough."
+      footer={
+        <>
+          <TextLink onPress={() => router.push("/recover-confirm")}>
+            Already have a recovery link?
+          </TextLink>
+          {backToSignIn}
+        </>
+      }
+    >
+      <TextField
+        label="Email"
+        type="email"
         value={email}
-        onChangeText={setEmail}
+        onChange={setEmail}
+        autoFocus
       />
-      {error && <Text style={styles.error}>{error}</Text>}
+      {error && <FormMessage>{error}</FormMessage>}
       <Button
         variant="primary"
         onPress={() => void handleSubmit()}
-        disabled={submitting || !email.trim()}
+        disabled={!email.trim()}
+        loading={submitting}
       >
         {submitting ? "Sending…" : "Send recovery email"}
       </Button>
-      <Link href="/recover-confirm" style={styles.link}>
-        Already have a recovery link?
-      </Link>
-      <Link href="/sign-in" style={styles.link}>
-        Back to sign in
-      </Link>
-    </View>
+    </AuthShell>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: "center", padding: 24, gap: 12 },
-  brand: { alignSelf: "center", marginBottom: 12 },
-  title: { fontSize: 20, fontWeight: "600" },
-  hint: { fontSize: 14, color: "#6b7280", lineHeight: 20 },
-  input: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 6,
-    padding: 10,
-  },
-  error: { color: "#dc2626", fontSize: 14 },
-  primaryLink: {
-    textAlign: "center",
-    color: "#111827",
-    fontWeight: "600",
-    textDecorationLine: "underline",
-  },
-  link: {
-    textAlign: "center",
-    color: "#6b7280",
-    textDecorationLine: "underline",
-  },
-});

@@ -1,5 +1,17 @@
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { makeStyles, useTheme } from "@/providers/ThemeProvider";
+import { radius } from "@/theme/tokens";
+import { Card, FormMessage, IconButton, SectionHeader } from "./ui/primitives";
+import { useFieldStyles } from "./ui/field";
 import type { CustomField, ItemContent, ItemType } from "@kryvex/types";
 import { itemContentSchema } from "@kryvex/validation";
 import { ITEM_TYPE_FIELD_CONFIG, type ItemFieldConfig } from "@kryvex/ui";
@@ -19,6 +31,8 @@ export interface ItemFormProps {
   onSubmit: (content: ItemContent) => void;
   onCancel: () => void;
   submitting?: boolean;
+  /** Existing vault tags, offered as suggestions in the Tags input. */
+  tagSuggestions?: string[];
 }
 
 interface RecoveryCode {
@@ -66,7 +80,12 @@ export function ItemForm({
   onSubmit,
   onCancel,
   submitting,
+  tagSuggestions,
 }: ItemFormProps) {
+  const styles = useStyles();
+  const fieldStyles = useFieldStyles();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const [title, setTitle] = useState(initialContent?.title ?? "");
   const [passwordChangedOn, setPasswordChangedOn] = useState(
     initialContent?.type === "login" || initialContent?.type === "email"
@@ -133,7 +152,12 @@ export function ItemForm({
             />
             {type === "login" && field.key === "password" && (
               <View style={{ gap: 8 }}>
-                <Button onPress={() => setShowGenerator((s) => !s)}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon="refresh-cw"
+                  onPress={() => setShowGenerator((s) => !s)}
+                >
                   {showGenerator ? "Hide generator" : "Generate password"}
                 </Button>
                 {showGenerator && (
@@ -190,36 +214,43 @@ export function ItemForm({
         const codes = Array.isArray(value) ? (value as RecoveryCode[]) : [];
         return (
           <View key={field.key} style={{ gap: 6 }}>
-            <Text style={styles.codeListLabel}>{field.label}</Text>
+            <Text style={fieldStyles.label}>{field.label}</Text>
             {codes.map((code, index) => (
               <View key={index} style={styles.codeRow}>
                 <TextInput
-                  style={styles.codeInput}
+                  style={[fieldStyles.input, styles.codeInput]}
                   value={code.code}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  accessibilityLabel={`Recovery code ${index + 1}`}
                   onChangeText={(text) => {
                     const next = [...codes];
                     next[index] = { ...next[index]!, code: text };
                     updateFixed(field.key, next);
                   }}
                 />
-                <Button
+                <IconButton
+                  icon="trash-2"
+                  label="Remove"
+                  size={18}
+                  color={colors.destructive}
                   onPress={() =>
                     updateFixed(
                       field.key,
                       codes.filter((_, i) => i !== index),
                     )
                   }
-                >
-                  Remove
-                </Button>
+                />
               </View>
             ))}
             <Button
+              icon="plus"
+              size="sm"
               onPress={() =>
                 updateFixed(field.key, [...codes, { code: "", used: false }])
               }
             >
-              + Add code
+              Add code
             </Button>
           </View>
         );
@@ -250,58 +281,79 @@ export function ItemForm({
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.form}>
-      <TextField label="Title" value={title} onChange={setTitle} />
-      <TagsInput
-        label="Tags"
-        values={tags}
-        onChange={setTags}
-        placeholder="Add a tag"
-      />
-      <MultilineField
-        label="Notes"
-        value={notes}
-        onChange={setNotes}
-        rows={3}
-      />
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <ScrollView
+        contentContainerStyle={styles.form}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Card>
+          <SectionHeader title="Details" />
+          <TextField label="Title" value={title} onChange={setTitle} />
+          {config.map((field) => renderFixedField(field))}
+          {(type === "login" || type === "email") && (
+            <DateField
+              label="Password last changed (optional)"
+              value={passwordChangedOn}
+              onChange={setPasswordChangedOn}
+            />
+          )}
+        </Card>
 
-      {config.map((field) => renderFixedField(field))}
+        <Card>
+          <SectionHeader title="Organize" />
+          <TagsInput
+            label="Tags"
+            values={tags}
+            onChange={setTags}
+            placeholder="Add a tag"
+            {...(tagSuggestions ? { suggestions: tagSuggestions } : {})}
+          />
+          <MultilineField
+            label="Notes"
+            value={notes}
+            onChange={setNotes}
+            rows={3}
+          />
+          <CustomFieldsEditor fields={customFields} onChange={setCustomFields} />
+        </Card>
 
-      {(type === "login" || type === "email") && (
-        <DateField
-          label="Password last changed (optional)"
-          value={passwordChangedOn}
-          onChange={setPasswordChangedOn}
-        />
-      )}
+        {error && <FormMessage>{error}</FormMessage>}
+      </ScrollView>
 
-      <CustomFieldsEditor fields={customFields} onChange={setCustomFields} />
-
-      {error && <Text style={styles.error}>{error}</Text>}
-
-      <View style={styles.actions}>
-        <Button variant="primary" onPress={handleSubmit} disabled={submitting}>
-          {submitting ? "Saving…" : "Save"}
-        </Button>
-        <Button onPress={onCancel} disabled={submitting}>
-          Cancel
-        </Button>
+      <View
+        style={[styles.actions, { paddingBottom: Math.max(insets.bottom, 12) }]}
+      >
+        <View style={styles.flex}>
+          <Button onPress={onCancel} disabled={submitting}>
+            Cancel
+          </Button>
+        </View>
+        <View style={styles.flex}>
+          <Button variant="primary" onPress={handleSubmit} disabled={submitting}>
+            {submitting ? "Saving…" : "Save"}
+          </Button>
+        </View>
       </View>
-    </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
-  form: { gap: 14, padding: 16 },
-  error: { color: "#dc2626", fontSize: 13 },
-  actions: { flexDirection: "row", gap: 8 },
-  codeListLabel: { fontSize: 13, fontWeight: "500" },
-  codeRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  codeInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 6,
-    padding: 8,
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1 },
+  form: { gap: 16, padding: 16, paddingBottom: 24 },
+  actions: {
+    flexDirection: "row",
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: c.border,
+    backgroundColor: c.surface,
   },
-});
+  flex: { flex: 1 },
+  codeRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  codeInput: { flex: 1, fontFamily: "monospace", borderRadius: radius.md },
+}));

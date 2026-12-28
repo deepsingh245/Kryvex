@@ -1,11 +1,17 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Text as MockText } from "react-native";
-import ConflictsScreen from "./conflicts";
+import ConflictsScreen from "@/app/(vault)/conflicts";
 import { useVaultItems } from "@/hooks/useVaultItems";
 import { useVault } from "@/providers/VaultProvider";
 
 jest.mock("expo-router", () => ({
   Redirect: () => null,
+  useRouter: () => ({
+    push: jest.fn(),
+    replace: jest.fn(),
+    back: jest.fn(),
+    canGoBack: () => true,
+  }),
   Link: ({ children }: { children: React.ReactNode }) => (
     <MockText>{children}</MockText>
   ),
@@ -53,9 +59,11 @@ describe("ConflictsScreen", () => {
       loading: false,
       isOnline: true,
       conflicts: [],
+      loadError: null,
       createItem: jest.fn(),
       updateItem: jest.fn(),
       toggleFavorite: jest.fn(),
+      togglePin: jest.fn(),
       softDeleteItem: jest.fn(),
       resolveConflict: jest.fn(),
     });
@@ -86,6 +94,7 @@ describe("ConflictsScreen", () => {
       items: [],
       loading: false,
       isOnline: true,
+      loadError: null,
       conflicts: [
         {
           itemId: "item1",
@@ -112,6 +121,7 @@ describe("ConflictsScreen", () => {
       createItem: jest.fn(),
       updateItem: jest.fn(),
       toggleFavorite: jest.fn(),
+      togglePin: jest.fn(),
       softDeleteItem: jest.fn(),
       resolveConflict,
     });

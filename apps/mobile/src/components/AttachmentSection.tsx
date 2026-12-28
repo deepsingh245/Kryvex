@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { Image, Text, View } from "react-native";
+import { makeStyles } from "@/providers/ThemeProvider";
 import { bytesToBase64 } from "@kryvex/crypto";
 import { secureLogger } from "@kryvex/security";
 import { useAttachment } from "@/hooks/useAttachments";
@@ -21,6 +22,7 @@ export function AttachmentSection({
   attachmentId: string;
   label?: string;
 }) {
+  const styles = useStyles();
   const { metadata, loading, error, loadContent } = useAttachment(attachmentId);
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -103,23 +105,24 @@ export function AttachmentSection({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   container: {
     gap: 6,
     borderWidth: 1,
-    borderColor: "#e5e7eb",
-    borderRadius: 8,
+    borderColor: c.border,
+    borderRadius: 12,
+    backgroundColor: c.card,
     padding: 12,
   },
   label: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#6b7280",
+    color: c.textSecondary,
     textTransform: "uppercase",
   },
-  fileName: { fontSize: 14, fontWeight: "600", color: "#111827" },
-  meta: { fontSize: 12, color: "#6b7280" },
-  image: { width: "100%", aspectRatio: 4 / 3, backgroundColor: "#f3f4f6" },
+  fileName: { fontSize: 14, fontWeight: "600", color: c.foreground },
+  meta: { fontSize: 12, color: c.textSecondary },
+  image: { width: "100%", aspectRatio: 4 / 3, backgroundColor: c.surface2 },
   actions: { flexDirection: "row", gap: 8 },
-  error: { color: "#dc2626", fontSize: 13 },
-});
+  error: { color: c.destructive, fontSize: 13 },
+}));

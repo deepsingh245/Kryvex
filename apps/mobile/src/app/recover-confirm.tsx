@@ -1,10 +1,17 @@
 import { useState } from "react";
-import { Link, useRouter } from "expo-router";
-import { ScrollView, StyleSheet, Text, TextInput } from "react-native";
+import { useRouter } from "expo-router";
+import { ScrollView } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { secureLogger } from "@kryvex/security";
 import { masterPasswordSchema } from "@kryvex/validation";
-import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/Button";
+import { PasswordRequirements } from "@/components/PasswordRequirements";
+import { SecretField } from "@/components/SecretField";
+import { TextField } from "@/components/TextField";
+import { AuthShell, TextLink } from "@/components/layout/AuthShell";
+import { FormMessage } from "@/components/ui/primitives";
+import { yieldToUi } from "@/lib/yieldToUi";
+import { makeStyles } from "@/providers/ThemeProvider";
 import { EmergencyKit } from "@/components/EmergencyKit";
 import { parseOobCode } from "@/lib/recoveryLink";
 import { useVault } from "@/providers/VaultProvider";
@@ -17,6 +24,7 @@ import { useVault } from "@/providers/VaultProvider";
 export default function RecoverConfirmScreen() {
   const { recoverVault } = useVault();
   const router = useRouter();
+  const styles = useStyles();
   const [linkInput, setLinkInput] = useState("");
   const [recoveryKeyInput, setRecoveryKeyInput] = useState("");
   const [newMasterPassword, setNewMasterPassword] = useState("");
@@ -47,6 +55,7 @@ export default function RecoverConfirmScreen() {
     }
 
     setSubmitting(true);
+    await yieldToUi();
     try {
       const { recoveryKey } = await recoverVault(
         oobCode,
@@ -71,97 +80,71 @@ export default function RecoverConfirmScreen() {
 
   if (newRecoveryKey) {
     return (
-      <ScrollView contentContainerStyle={styles.container}>
-        <BrandLogo size={52} style={styles.brand} />
-        <Text style={styles.hint}>
-          Your vault is recovered. Your old Emergency Kit no longer works — save
-          this new one.
-        </Text>
-        <EmergencyKit
-          recoveryKey={newRecoveryKey}
-          onContinue={() => router.replace("/")}
-        />
-      </ScrollView>
+      <SafeAreaView style={styles.root}>
+        <ScrollView contentContainerStyle={styles.kitContainer}>
+          <FormMessage tone="success">
+            Your vault is recovered. Your old Emergency Kit no longer works —
+            save this new one.
+          </FormMessage>
+          <EmergencyKit
+            recoveryKey={newRecoveryKey}
+            onContinue={() => router.replace("/")}
+          />
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.container}
-      keyboardShouldPersistTaps="handled"
+    <AuthShell
+      title="Reset with your Recovery Key"
+      subtitle="Paste the link from the recovery email, enter your Recovery Key, then choose a new master password."
+      footer={
+        <TextLink onPress={() => router.replace("/sign-in")}>
+          Back to sign in
+        </TextLink>
+      }
     >
-      <BrandLogo size={52} style={styles.brand} />
-      <Text style={styles.title}>Reset with your Recovery Key</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Recovery email link"
-        autoCapitalize="none"
-        autoCorrect={false}
+      <TextField
+        label="Recovery email link"
         value={linkInput}
-        onChangeText={setLinkInput}
-        accessibilityLabel="Recovery email link"
+        onChange={setLinkInput}
+        type="url"
       />
-      <TextInput
-        style={[styles.input, styles.mono]}
-        placeholder="Recovery Key"
-        autoCapitalize="none"
-        autoCorrect={false}
-        secureTextEntry
+      <SecretField
+        label="Recovery Key"
         value={recoveryKeyInput}
-        onChangeText={setRecoveryKeyInput}
-        accessibilityLabel="Recovery Key"
+        onChange={setRecoveryKeyInput}
+        copyable={false}
       />
-      <TextInput
-        style={styles.input}
-        placeholder="New master password"
-        secureTextEntry
-        autoComplete="new-password"
+      <SecretField
+        label="New master password"
         value={newMasterPassword}
-        onChangeText={setNewMasterPassword}
-        accessibilityLabel="New master password"
+        onChange={setNewMasterPassword}
+        copyable={false}
       />
-      <TextInput
-        style={styles.input}
-        placeholder="Confirm new master password"
-        secureTextEntry
-        autoComplete="new-password"
+      <PasswordRequirements password={newMasterPassword} />
+      <SecretField
+        label="Confirm new master password"
         value={confirmMasterPassword}
-        onChangeText={setConfirmMasterPassword}
-        accessibilityLabel="Confirm new master password"
+        onChange={setConfirmMasterPassword}
+        copyable={false}
       />
 
-      {error && <Text style={styles.error}>{error}</Text>}
+      {error && <FormMessage>{error}</FormMessage>}
 
       <Button
         variant="primary"
         onPress={() => void handleSubmit()}
-        disabled={submitting}
+        loading={submitting}
       >
         {submitting ? "Recovering…" : "Recover vault"}
       </Button>
-      <Link href="/sign-in" style={styles.link}>
-        Back to sign in
-      </Link>
-    </ScrollView>
+    </AuthShell>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flexGrow: 1, justifyContent: "center", padding: 24, gap: 12 },
-  brand: { alignSelf: "center", marginBottom: 12 },
-  title: { fontSize: 20, fontWeight: "600" },
-  hint: { fontSize: 14, color: "#6b7280", lineHeight: 20 },
-  input: {
-    borderWidth: 1,
-    borderColor: "#d1d5db",
-    borderRadius: 6,
-    padding: 10,
-  },
-  mono: { fontFamily: "monospace" },
-  error: { color: "#dc2626", fontSize: 13 },
-  link: {
-    textAlign: "center",
-    color: "#6b7280",
-    textDecorationLine: "underline",
-  },
-});
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.background },
+  kitContainer: { flexGrow: 1, justifyContent: "center", padding: 20, gap: 14 },
+}));
