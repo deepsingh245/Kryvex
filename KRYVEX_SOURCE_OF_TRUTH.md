@@ -1,7 +1,9 @@
 # Kryvex — Source of Truth
 
-Status: **Web v1 complete. Mobile security parity and attachments complete.
-Chrome MV3 extension implemented; live staging and store release remain.**
+Status: **Web v1 complete. Mobile security parity, attachments and Phase 8m
+(UX and feature parity with web) complete; Android builds locally without
+Android Studio. Chrome MV3 extension implemented; live staging and store
+release remain.**
 This is the primary project reference. Read this before any other file
 when picking up work on Kryvex.
 Detailed reasoning for each section lives in the linked `docs/*.md` file —
@@ -240,6 +242,13 @@ build spec §18.
 | `settings.lockOnBackground` (optional, absent = true): Settings > Security toggle for locking when the app/tab is hidden; saved immediately. When off, the inactivity timeout is still enforced by wall-clock on return | Users asked to choose; default unchanged (lock). Phones freeze timers in hidden pages, so turning it off must not mean "never auto-locks" | packages/types + validation userProfile, apps/web VaultProvider + settings |
 | Add/Edit item form has a desktop layout at lg+: two-column fields, sticky side panel with summary + Save/Cancel, Ctrl/Cmd+S. Phones/tablets keep the stacked form. One ItemForm (`layout` prop), not a second form | Desktop edit looked like a stretched phone screen; one implementation keeps validation/submit identical across layouts | packages/ui ItemForm.tsx, apps/web item/[id]/edit, item/new |
 | Mobile visual style kept calm: neutral icon tiles (no per-type colors/gradients), standard radii, no added shadows, semibold titles; layout, icons and fixes from the mobile pass retained | Feedback: the first pass looked too playful for a password manager | apps/web components, packages/ui primitives |
+| Mobile theming mirrors web: semantic light/dark tokens copied from `globals.css`, System/Light/Dark preference in AsyncStorage key `kryvex-theme` (non-sensitive UI preference, same key as web's localStorage). Icons are Feather (`@expo/vector-icons`), the set Lucide was forked from, so glyphs match web without adding `react-native-svg` | One palette across platforms; Feather is a pure-JS icon font, no new native module | apps/mobile/src/theme/tokens.ts, src/providers/ThemeProvider.tsx, src/components/ui/Icon.tsx |
+| Mobile vault screens sit in an `(vault)` Expo Router group whose layout is the single SIGNED_OUT/LOCKED gate and renders the bottom tab bar (Vault · Generator · Settings); screens keep their own guards as a second line | Same consolidation web made in 8v2; URLs unchanged | apps/mobile/src/app/(vault)/_layout.tsx |
+| Encrypted backup and CSV import moved from `apps/web/src/lib` into `@kryvex/vault/backup` (a subpath, so zip.js loads only where used). Mobile adds `createBackupArchiveBytes` (in-memory, 250 MB cap) and opens archives from bytes; the format is unchanged. Hermes lacks WHATWG streams, so mobile installs `web-streams-polyfill` before zip.js loads and runs zip.js without workers or CompressionStream | One implementation means web and mobile archives can't drift; backups are stored (level 0), so no deflate is needed | packages/vault/src/backup/, apps/mobile/src/polyfills.ts, src/lib/backupFiles.ts |
+| Mobile account management ported from web unchanged in order: verify current master (refuses while a change is staged) → reauthenticate → new salt + Argon2id → stage wrapped VEK → update Auth secret → promote (bumps credentialEpoch) → clear SecureStore biometric copy → lock. Name/phone use a shared `encrypt/decryptPersonalDetails` helper now also used by web | Keeps the credential-epoch and staging guarantees identical on both clients; removes web's inline copy of the envelope code | apps/mobile/src/providers/VaultProvider.tsx, packages/vault/src/personalDetails.ts |
+| Mobile sign-out now also clears the account's ciphertext-only AsyncStorage item cache (web already cleared IndexedDB) | Shared-device safety parity; found during this pass | apps/mobile/src/providers/VaultProvider.tsx |
+| `PrivacyGuard` skips FLAG_SECURE only when `__DEV__ && EXPO_PUBLIC_DEV_ALLOW_SCREENSHOTS === "true"`; `__DEV__` is a compile-time false in release bundles, so release builds always protect | Needed for `adb` screenshot testing of debug builds; release behavior unchanged (verified by grepping the release bundle) | apps/mobile/src/components/PrivacyGuard.tsx |
+| Local Android build without Android Studio: arm64-v8a only, R8 minify + resource shrinking (`expo-build-properties`); Reanimated/Worklets excluded from autolinking (expo-router optional peers, never imported); on Windows a local config plugin pins SDK CMake 3.31.6 (long-path-aware Ninja) and short CMake staging dirs, because pnpm store paths exceed 260 characters | Smaller APK and build; makes the pnpm monorepo build on Windows. Release APK is signed with the debug keystore (sideload/testing only) | apps/mobile/app.json, react-native.config.js, plugins/withWindowsNativeBuild.js, docs/DEVELOPMENT.md §10 |
 
 **December 2026 reminder decision:** The optional 180-day reminder adds an
 encrypted date-only `passwordChangedOn` field to login/email content and a
@@ -1155,3 +1164,11 @@ Firestore collection change. See `docs/DATA_MODEL.md` and
 Decisions: pin state remains inside encrypted item content rather than adding
 a plaintext envelope field; backups use a separately chosen password and a
 distinct HKDF domain, never the Firebase Auth secret or a server-held key.
+
+Phase 8m (mobile UX and feature parity, Dec 2026) is implemented and staged
+but not yet verified end to end on a device: the release APK builds, and the
+remaining blocker is production Firebase config in `apps/mobile/.env.local`.
+Build caches, `node_modules` and the downloaded Android tooling were deleted
+on 2026-12-23 to free disk space. **Read `SESSION_STATUS.md` before
+continuing**: it lists what is unfinished, exactly what was deleted, and how
+to restore the toolchain and rebuild.

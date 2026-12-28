@@ -1,81 +1,148 @@
 # Kryvex — Session Status Snapshot
 
-Not part of the permanent doc set (not committed, not referenced by
-`CLAUDE.md`'s read order). This is a point-in-time handoff note for
-resuming work in a new chat. The actual source of truth remains
-`KRYVEX_SOURCE_OF_TRUTH.md` and `PLAN.md` — read those first in any new
-session; this file just summarizes where things stood as of the date below
-so you don't have to reconstruct it from conversation history.
+Point-in-time handoff note for the next session (human or AI agent). The
+source of truth remains `KRYVEX_SOURCE_OF_TRUTH.md` and `PLAN.md`; read
+those first. This file records where the **mobile (Phase 8m) pass** stopped,
+the **disk cleanup** done at the end of it, and how to get back to a working
+build.
 
-Snapshot date: 2026-09-13
+Snapshot date: 2026-12-23
 
 ---
 
-## Strategy: web-first to completion
+## 1. What was done (Phase 8m: mobile UX and feature parity)
 
-`apps/web` is being taken to full completion — every remaining phase
-through release — before any further `apps/mobile` work resumes, including
-the already-scoped Phase 6b (attachments on mobile). See `PLAN.md` §4, split
-into a **Web-completion track** (current focus) and a **Mobile-completion
-track** (deferred until the web track reaches release).
+All code is written, staged in git (`git add`), **not committed**. Summary
+(details in `KRYVEX_SOURCE_OF_TRUTH.md` §12 decision rows dated this pass and
+`docs/DEVELOPMENT.md` §10):
 
-## Where we are: Phase 8w done; Phase 9w next
+- Light/dark/system theme (`apps/mobile/src/theme/tokens.ts`,
+  `src/providers/ThemeProvider.tsx`, AsyncStorage key `kryvex-theme`), Feather
+  icons, tab-bar shell in `src/app/(vault)/_layout.tsx` (single lock gate).
+- Redesigned screens: auth (shared `AuthShell`, strength checklist from
+  `@kryvex/validation`'s `evaluateMasterPassword`), vault home (chips, quick
+  copy, FAB), item detail (action sheet, Pin/Unpin, delete confirm), add/edit
+  forms, generator, conflicts, settings.
+- New screens: `(vault)/profile.tsx` (encrypted name/phone, verified email
+  change, master-password change) and `(vault)/import.tsx` (CSV import,
+  encrypted `.kryvex` backup export/restore).
+- Provider: `changeMasterPassword` / `requestEmailChange` /
+  `refreshAccountEmail` ported from web; sign-out now clears the AsyncStorage
+  item cache. `useVaultItems`: `togglePin`, `loadError`, `createItem(favorite,
+  serverFirst)`.
+- Shared code moved: `apps/web/src/lib/{backupArchive,importCsv}.ts` →
+  `packages/vault/src/backup/` (subpath `@kryvex/vault/backup`);
+  `passwordRequirements.ts` → `packages/validation`; new
+  `packages/vault/src/personalDetails.ts` (web profile page uses it too).
+- Route tests moved out of `src/app` (Expo Router bundles everything there)
+  to `apps/mobile/src/__tests__/app/`.
+- Build config: `expo-build-properties` (arm64-v8a, R8 + resource shrink),
+  `react-native.config.js` (Reanimated/Worklets not autolinked),
+  `babel.config.js` (neutralizes zip.js's `import(variable)` that Hermes
+  can't parse), `plugins/withWindowsNativeBuild.js` (CMake 3.31.6 + short
+  staging dirs under `C:/kx` on Windows), `web-streams-polyfill` loaded by
+  file path in `src/polyfills.ts`, backup code lazy-loaded.
 
-| Phase           | Status                  | What it covers                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| --------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0-6             | **Done**                | Architecture, foundation, auth, crypto core, vault CRUD (web+mobile), sync (web+mobile), attachments (web)                                                                                                                                                                                                                                                                                                                                    |
-| 7w              | **Done**                | Web session security + Recovery Key — real `packages/security/autoLock.ts`/`clipboard.ts` implementations wired into `apps/web` ("Lock" button, idle-timeout/tab-hidden auto-lock, clipboard-clear-after-timeout), plus the full Recovery Key/Emergency Kit flow (`docs/RECOVERY.md`) via a new `getRecoveryEnvelope` Cloud Function and Firebase's own password-reset oobCode flow                                                           |
-| **8w**          | **Done (this session)** | UX polish (web) — a real `/settings` screen wired to `autoLockMinutes`/`clipboardClearSeconds`/`biometricUnlockEnabled` (previously hardcoded), `clipboardClearSeconds` threaded to every Copy button, accessibility fixes (label association, `aria-pressed`, `aria-live` copy announcement, new `aria-label`s), error-surfacing for the listener/conflict-resolution failure paths, responsive-layout fixes, `autoFocus` on every auth page |
-| 9w              | **Next — not started**  | Security hardening (web + shared packages)                                                                                                                                                                                                                                                                                                                                                                                                    |
-| 10w             | Not started             | Release (web) — production Firebase project, web deploy                                                                                                                                                                                                                                                                                                                                                                                       |
-| 6b/7m/8m/9m/10m | **Deferred**            | Mobile completion track — picked up only after 10w ships                                                                                                                                                                                                                                                                                                                                                                                      |
+Verified: mobile `tsc` clean; web `typecheck` clean; `@kryvex/vault` backup
+tests 8/8 and `@kryvex/validation` 47/47; release APK builds; on the phone
+the app gets past startup polyfills.
 
-## What actually works right now (apps/web)
+## 2. Not finished — do these next, in order
 
-Sign up (with a one-time Emergency Kit shown), sign in, sign out, lock
-(manual button, idle timeout, or tab-hidden — now configurable via
-`/settings`), unlock, full vault CRUD (all 12 item types including
-image/PDF/file attachments), offline-first sync with conflict resolution
-(now surfaced on failure), encrypted file upload/preview/download,
-clipboard auto-clear on copied secrets (delay configurable via `/settings`),
-and full account recovery via Recovery Key + emailed link if the master
-password is forgotten — all against the real Firebase emulator.
+1. **Firebase config for the mobile build.** The last release APK crashed at
+   launch with `auth/invalid-api-key`: `apps/mobile/.env.local` has no
+   production values. The owner must fill it (agents may not read `.env*`):
+   `EXPO_PUBLIC_FIREBASE_API_KEY`, `_AUTH_DOMAIN`, `_PROJECT_ID`,
+   `_STORAGE_BUCKET`, `_APP_ID` (same values as web's `NEXT_PUBLIC_FIREBASE_*`),
+   `EXPO_PUBLIC_USE_FIREBASE_EMULATOR=false`,
+   `EXPO_PUBLIC_WEB_RECOVERY_URL=https://<site>/recover/confirm`.
+2. Restore tooling (section 4), rebuild the release APK, install, confirm it
+   launches and signs in. Logcat also showed a pre-existing Firebase warning
+   "initializing Firebase Auth for React Native without providing
+   AsyncStorage" — check whether some code path calls `getAuth()` before
+   `initializeKryvexFirebaseNative`.
+3. Not yet exercised on the device: theme switch, item CRUD, quick copy,
+   biometric, profile, CSV import and `.kryvex` backup (zip.js + streams
+   polyfill on Hermes), master-password change. Measure Argon2id unlock time
+   (dev builds log `perf` via `secureLogger`).
+4. Full `pnpm --filter @kryvex/mobile test` (last run: all passing after
+   fixes, but re-run once after the test move) and `eslint` (last fixes not
+   re-run to completion), plus web tests for the moved modules.
+5. Docs: add the Phase 8m paragraph to "Current status" in
+   `KRYVEX_SOURCE_OF_TRUTH.md` (decision rows are already in), security
+   threat model row 16 note on the dev-only screenshot flag, and
+   `docs/DEPLOYMENT.md` (release APK uses the debug keystore).
+6. Optional tidy-up: `apps/web/package.json` still lists `@zip.js/zip.js`
+   though web no longer imports it directly.
 
-`apps/mobile` is at Phase 5b (vault CRUD + sync), unaffected by this
-session's `apps/web` work — expected to stay behind until the web track
-finishes.
+The previous APK `apps/mobile/dist/Kryvex-0.1.0-arm64-release.apk` is kept
+but **crashes on launch** (missing Firebase config). `apps/mobile/dist/` is
+gitignored.
 
-To run web:
+## 3. Disk cleanup done on 2026-12-23 (owner's request, disk was nearly full)
+
+Deleted (all re-creatable):
+
+- In the repo: every `node_modules` (root, apps, packages, tests,
+  firebase/functions), `apps/web/.next`, root `.turbo` and per-package
+  `.turbo`, `apps/mobile/android` (generated by `expo prebuild`, incl. build
+  output and `local.properties`), `apps/mobile/.expo`,
+  `apps/extension/{.output,.wxt,test-results}`, `firebase-debug.log`,
+  `firestore-debug.log`, `bash.exe.stackdump`.
+- Outside the repo, downloaded during the 8m build:
+  `~/.gradle/caches`, `~/.gradle/wrapper`, `~/.gradle/jdks`,
+  `~/.gradle/daemon`, `~/.gradle/.tmp`, `~/.gradle/kotlin-profile`;
+  `C:\kx` (CMake staging); Android SDK `ndk/`, `cmake/3.22.1`,
+  `cmake/3.31.6`, `cmdline-tools/`; `%LOCALAPPDATA%\Temp\metro-cache`.
+- Kept: Android SDK `platforms/`, `build-tools/`, `platform-tools/` (adb),
+  `~/.gradle/android`, `~/.gradle/native`, `~/.jdks/temurin-21.0.8`, the pnpm
+  global store (`%LOCALAPPDATA%\pnpm\store`, shared with other projects; not
+  pruned), and the APK in `apps/mobile/dist/`.
+
+## 4. How to restore everything
 
 ```bash
-firebase emulators:start --only auth,firestore,storage,functions   # terminal 1
-pnpm --filter @kryvex/web dev                                       # terminal 2
+# 1. JS dependencies (from repo root; pnpm 12, Node >= 22.13)
+pnpm install
+
+# 2. Android SDK command-line tools (needed for sdkmanager).
+#    Get the current Windows zip URL + sha1 from
+#    https://dl.google.com/android/repository/repository2-3.xml
+#    (package "cmdline-tools;latest"), verify the sha1, unzip so that
+#    %LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat exists.
+
+# 3. CMake 3.31.6 (long-path-aware Ninja). Run from cmd/PowerShell via cmd —
+#    cmd splits batch args on ';', so keep the package in quotes:
+#    cmd /c "\"%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat\" \"cmake;3.31.6\""
+#    (NDK 27.x and CMake 3.22.1 are downloaded automatically by Gradle.)
+
+# 4. Toolchain env for the build shell (Git Bash); global JAVA_HOME/ANDROID_HOME
+#    on this PC are wrong, so set them per shell:
+export JAVA_HOME="$HOME/.jdks/temurin-21.0.8"
+export ANDROID_HOME="$LOCALAPPDATA/Android/Sdk"
+
+# 5. Native project + local SDK path
+cd apps/mobile
+npx expo prebuild -p android --no-install
+printf 'sdk.dir=C\\:\\\\Users\\\\simra\\\\AppData\\\\Local\\\\Android\\\\Sdk\n' > android/local.properties
+
+# 6. Release APK (embeds JS; first build re-downloads Gradle deps + NDK,
+#    ~8 GB and ~1 hour; later builds take minutes)
+cd android && ./gradlew assembleRelease
+cp app/build/outputs/apk/release/app-release.apk ../dist/Kryvex-0.1.0-arm64-release.apk
+
+# 7. Install on the phone (Redmi Note 9 Pro Max, adb id 3b76df6c). MIUI needs
+#    Developer options → "Install via USB" and "USB debugging (Security
+#    settings)" turned on.
+adb -s 3b76df6c install -r ../dist/Kryvex-0.1.0-arm64-release.apk
 ```
 
-Then open `http://localhost:3000`.
+Web: `pnpm install` then `pnpm --filter @kryvex/web dev` (the `.next` cache
+rebuilds itself). Needs ~10 GB free for the Android build; check `df -h /c`
+first.
 
-**Not yet done / flagged follow-ups:** a manual browser click-through of
-sign-up → Emergency Kit → sign-out → recover → new master password, of the
-idle-timeout/tab-hidden auto-lock behavior, and (new this session) of the
-`/settings` screen and the four responsive-layout fixes at phone width (no
-browser automation tool available this session).
+## 5. Standing constraints
 
-## Key standing constraints (already saved to persistent memory, but restated here)
-
-- **Never `git push`** — the user pushes to GitHub themselves.
-- **Never add AI/Claude attribution to commit messages** in this repo —
-  overrides any generic global attribution guidance.
-- **Never commit unless explicitly asked** — nothing from this session has
-  been committed.
-- The user sometimes commits code changes themselves directly (via their
-  own editor/tooling) mid-session, under generic auto-generated commit
-  messages — don't assume uncommitted-looking work is actually
-  uncommitted; check `git log`/`git status` before concluding something
-  needs committing.
-
-## Recommended next step
-
-Start Phase 9w (security hardening): plan it first, then implement per the
-project's established plan-then-approve workflow. Do **not** start any
-`apps/mobile` work (including Phase 6b) until the web track (through 10w)
-is done.
+- Never `git push`; do not commit unless the owner asks — stage only.
+- No AI attribution in commits.
+- Never read `.env` / `.env.*` files.

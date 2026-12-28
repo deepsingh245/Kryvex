@@ -349,3 +349,56 @@ and loads the unpacked extension in a fresh persistent Chromium context.
 Production builds inject only on HTTPS. The development build adds localhost
 so emulator and form-fixture flows can be tested. See
 `apps/extension/README.md` and its release checklist before packaging.
+
+
+## 10. Android app: local build and device testing (no Android Studio)
+
+`apps/mobile` is a dev build (`expo prebuild`), not Expo Go: it uses native
+modules (`expo-screen-capture`, SecureStore with biometrics). The generated
+`apps/mobile/android/` folder is gitignored and recreated by prebuild.
+
+Requirements: JDK 17 or 21, the Android SDK (platform 36, build-tools), and a
+phone with USB debugging authorized (`adb devices` lists it). Android Studio
+itself is not needed. Point the tools at them for the shell you build in, for
+example in Git Bash:
+
+```bash
+export JAVA_HOME="$HOME/.jdks/temurin-21.0.8"
+export ANDROID_HOME="$LOCALAPPDATA/Android/Sdk"
+```
+
+```bash
+cd apps/mobile
+npx expo prebuild -p android --no-install   # regenerate android/ after app.json/plugin changes
+# android/local.properties: sdk.dir=<path to the SDK> (prebuild removes it)
+cd android && ./gradlew assembleDebug        # or assembleRelease
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb reverse tcp:8081 tcp:8081 && cd .. && npx expo start   # debug builds load JS from Metro
+```
+
+The release APK (`app/build/outputs/apk/release/app-release.apk`) embeds the
+JS bundle and runs without Metro. It is signed with the debug keystore, which
+is fine for sideloading and testing; Play Store needs a real upload key (10m).
+
+Build settings (all in the repo, re-applied by prebuild):
+
+- `expo-build-properties`: arm64-v8a only, R8 minify and resource shrinking.
+  Add ABIs in `app.json` if you need emulators (x86_64) or old 32-bit phones.
+- `react-native.config.js` excludes Reanimated/Worklets from autolinking.
+  They are optional peers of expo-router that Kryvex never imports.
+- `plugins/withWindowsNativeBuild.js` (Windows only): pins SDK CMake 3.31.6,
+  whose Ninja is long-path aware, and moves CMake staging folders under
+  `C:/kx` (override with `KRYVEX_CXX_ROOT`). pnpm's `.pnpm/<name>_<hash>`
+  paths otherwise push codegen and object files past 260 characters, and the
+  build fails with "Filename longer than 260 characters" or "build.ninja
+  still dirty". Also requires Windows `LongPathsEnabled=1`. Install the
+  CMake package once with
+  `sdkmanager "cmake;3.31.6"` (from cmd, quote the argument: cmd splits on `;`).
+
+The first native build downloads the NDK and Gradle dependencies (several
+GB) and takes about an hour on a laptop; later builds are incremental.
+
+Debug-only testing aid: `EXPO_PUBLIC_DEV_ALLOW_SCREENSHOTS=true` in the dev
+environment lets `adb exec-out screencap` capture debug builds (FLAG_SECURE
+is skipped only when `__DEV__` is true). Release builds always block
+capture; use `adb shell uiautomator dump` to inspect their UI.

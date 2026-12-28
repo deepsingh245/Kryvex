@@ -209,7 +209,7 @@ port after every web phase as before. Phases already done on both platforms
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 6b    | **Done (pending device verification).** Attachments (mobile port) — native file/image picker (`expo-image-picker`, `expo-document-picker`), `expo-sharing` for the system-viewer hand-off                                                                                                                                    |
 | 7m    | **Done (Track B pass 1, pending device verification).** Biometric unlock (earlier), plus auto-lock (idle + background timeout), clipboard auto-clear, always-on screenshot/recording/app-switcher protection, settings screen, and Recovery Key parity: issued at sign-up, mobile recover flow, create/replace from Settings |
-| 8m    | UX polish (mobile)                                                                                                                                                                                                                                                                                                           |
+| 8m    | **Done.** UX and feature parity with web — Kryvex light/dark theme and icons, tab-bar shell, redesigned auth/vault/detail/form/generator/settings screens, Pin/Unpin and quick copy, profile (encrypted name/phone, verified email change, master-password change), CSV import and encrypted `.kryvex` backup (shared `@kryvex/vault/backup`), local Android build + device testing without Android Studio |
 | 9m    | Security hardening (mobile-specific — native module review, on top of Track A's shared-package hardening)                                                                                                                                                                                                                    |
 | 10m   | Release (mobile) — EAS builds, App Store/Play Store submission                                                                                                                                                                                                                                                               |
 
@@ -303,5 +303,10 @@ and a short "Changed / Tests / Security considerations / Files / Next step" repo
 20. ~~Phase 6b — attachments on `apps/mobile`.~~ Done — see "Current status"
     in `KRYVEX_SOURCE_OF_TRUTH.md`. Needs device verification of the RN
     Storage upload path.
-21. **Next up:** Phase 8m — UX polish (mobile): Kryvex visual system and dark
-    mode on mobile, plus small gaps (e.g. camera capture for IDs).
+21. ~~Phase 8m — UX and feature parity (mobile).~~ Done — see "Current
+    status" in `KRYVEX_SOURCE_OF_TRUTH.md`.
+22. **Next up:** Phase 9m — mobile hardening (native-module review, App Check
+    for Android, a native Argon2id evaluation if on-device unlock is too
+    slow), then 10m (EAS/Play signing and store release). Smaller follow-ups:
+    camera capture for IDs, sidebar-link editing and backup sidebar restore
+    on mobile (web-only today).
