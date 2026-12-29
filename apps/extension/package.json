@@ -10,12 +10,13 @@
     "typecheck": "wxt prepare && tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:e2e": "wxt build -b chrome --mode development && playwright test",
-    "screenshots": "wxt build -b chrome --mode development && playwright test -c playwright.store.config.ts"
+    "test:e2e": "node tests/e2e/build-extension.mjs && playwright test",
+    "screenshots": "node tests/e2e/build-extension.mjs && playwright test -c playwright.store.config.ts"
   },
   "dependencies": {
     "@kryvex/crypto": "workspace:*",
     "@kryvex/firebase": "workspace:*",
+    "@kryvex/password-generator": "workspace:*",
     "@kryvex/storage": "workspace:*",
     "@kryvex/sync": "workspace:*",
     "@kryvex/types": "workspace:*",
@@ -37,6 +38,7 @@
     "@wxt-dev/module-react": "1.2.2",
     "eslint": "catalog:",
     "fake-indexeddb": "^6.2.5",
+    "jsdom": "30.0.1",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "wxt": "0.21.4"

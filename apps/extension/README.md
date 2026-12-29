@@ -1,8 +1,10 @@
 # Kryvex Chrome Extension
 
-Manifest V3 client for save, update, click-to-fill, encrypted offline cache,
-and Firestore sync. The cryptographic and document formats are shared with the
-Kryvex web and mobile clients; the extension does not define a second vault.
+Manifest V3 client that saves, updates, and fills logins, creates strong
+passwords, and searches the vault from Chrome's toolbar. The cryptographic and
+document formats are shared with the Kryvex web and mobile clients; the
+extension does not define a second vault. Design and reasoning:
+[docs/AUTOFILL_ARCHITECTURE.md](../../docs/AUTOFILL_ARCHITECTURE.md).
 
 ## Configure
 
@@ -13,10 +15,13 @@ same public Firebase web configuration with the corresponding `WXT_*` names
 and set `WXT_USE_FIREBASE_EMULATOR=false`. You do not need to run local Firebase
 emulators in that configuration.
 
-`WXT_KRYVEX_WEB_ORIGIN` must be the exact trusted deployed web origin used for
-conflict resolution. Production configuration must use HTTPS. After changing
-environment values, rebuild the extension and reload its card from
-`chrome://extensions`.
+`WXT_KRYVEX_WEB_ORIGIN` must be the exact trusted deployed web origin. It is
+used for conflict resolution, "Open in Kryvex", and CSV import, and it is the
+one site where the extension never offers to save or fill, so your master
+password stays out of the vault. Production configuration must use HTTPS. After
+changing environment values, rebuild the extension and reload its card from
+`chrome://extensions`. If the popup says "Not connected", the build had no
+configuration.
 
 The Firebase Auth provider must allow email/password sign-in. Do not enforce
 Firebase App Check for extension-required endpoints until a supported Chrome
@@ -57,23 +62,33 @@ For localhost testing, keep the development command running and load
 `.output/chrome-mv3-dev/` instead. If it was already loaded, select the reload
 button on the Kryvex card in `chrome://extensions` after rebuilding.
 
+Reload open tabs after installing or updating; Chrome does not start a new
+version in pages that were already open.
+
 ### Quick manual test
 
-1. Use a test account and test credentials rather than a real password.
-2. Visit an HTTPS page containing a username/email and password form.
-3. Confirm that Kryvex places an icon beside an eligible field but does not
-   fill or submit anything automatically.
-4. Select the icon and choose a matching credential to verify click-to-fill.
-5. While the vault is unlocked, submit a new test login and verify the Kryvex
-   Save prompt. Save it, then confirm that it appears in the web or mobile
-   vault after synchronization.
-6. Change that test password and verify that Kryvex offers Update or Save as
-   new. Lock the vault and confirm that filling and capture require unlocking.
+Use a test account on a real website, not a real password.
 
-The extension does not run on `chrome://` pages, production HTTP pages, or in
-incognito mode. If no icon appears, first confirm that the page is HTTPS, the
-form contains a supported login field, and the extension is enabled for the
-site.
+1. Open the popup and unlock. Choose **Use Kryvex** under "Use Kryvex instead
+   of Chrome?" and accept Chrome's request. From then on only Kryvex asks to
+   save.
+2. Open a site's login page. One Kryvex icon appears in the form; nothing is
+   filled by itself.
+3. Sign in with a wrong password: nothing is offered. Sign in correctly:
+   "Save login?" appears once you are in. Save it, then look for it in the web
+   or mobile vault.
+4. Sign out of the site, press the icon, and choose the login.
+5. On a sign-up form, press the icon to create a strong password.
+6. Change a password on a site: Kryvex offers to update the saved one.
+7. Lock Kryvex and sign in somewhere: it only suggests unlocking.
+
+The switch for Chrome's own saving is in the popup under Settings. Passwords
+already stored in Chrome stay there until you remove them.
+
+The extension does not run on `chrome://` pages, production HTTP pages, inside
+iframes, or in incognito mode. If no icon appears, first confirm that the page
+is HTTPS and was reloaded since the last update. If Kryvex misreads a form, add
+its shape to `src/knownSites.test.ts` and adjust `src/formDetection.ts`.
 
 ## Verify and package
 
@@ -81,7 +96,7 @@ site.
 pnpm --filter @kryvex/extension typecheck
 pnpm --filter @kryvex/extension lint
 pnpm --filter @kryvex/extension test
-pnpm --filter @kryvex/extension test:e2e
+pnpm test:e2e    # from the repository root: starts the emulators it needs
 pnpm --filter @kryvex/extension build
 pnpm --filter @kryvex/extension zip
 ```

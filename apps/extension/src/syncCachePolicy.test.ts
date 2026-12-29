@@ -50,4 +50,14 @@ describe("shouldPersistRemoteDoc", () => {
       ),
     ).toBe(true);
   });
+
+  it("never rolls a saved item back to an older server copy", () => {
+    const none: SyncState = { status: {}, conflicts: {}, pendingWrites: {} };
+    const cached = { ...doc, revision: 3 };
+    expect(shouldPersistRemoteDoc(none, doc, cached)).toBe(false);
+    expect(shouldPersistRemoteDoc(none, { ...doc, revision: 3 }, cached)).toBe(
+      true,
+    );
+    expect(shouldPersistRemoteDoc(none, doc)).toBe(true);
+  });
 });

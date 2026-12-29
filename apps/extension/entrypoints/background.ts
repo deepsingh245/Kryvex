@@ -1,226 +1,288 @@
 import {
-  extensionRequestSchema,
+  applyKryvexSaving,
+  isSavingPermission,
+} from "../src/browserPasswordSaving";
+import { allowLocalhostHttp } from "../src/config";
+import { ExtensionError, errorResponse } from "../src/errors";
+import {
+  SUBMIT_PORT,
   type ExtensionResponse,
+  type PageMessage,
 } from "../src/messages";
 import {
-  acknowledgeConflictResolution,
-  captureCredential,
-  commitDraft,
-  dismissDraft,
-  getCredential,
-  getPendingPrompt,
-  getStatus,
-  listConflicts,
-  listMatches,
-  lock,
-  openConflicts,
-  pullConflict,
-  reconcileVault,
-  signInAndUnlock,
-  signOut,
-  syncNow,
-  unlock,
-} from "../src/vaultClient";
+  contentRequestSchema,
+  popupRequestSchema,
+  type ContentRequest,
+  type PopupRequest,
+} from "../src/requestSchemas";
+import {
+  isExtensionPageSender,
+  validateContentSender,
+} from "../src/senderValidation";
 import {
   AUTO_LOCK_ALARM,
   configureSessionStorage,
-  getUnlockedSession,
+  hasUnlockedSession,
+  settleLockedNotice,
+  touchUnlockedSession,
 } from "../src/session";
-import { allowLocalhostHttp } from "../src/config";
-import { validateContentSender } from "../src/senderValidation";
+import { suggestPassword } from "../src/suggestPassword";
+import {
+  accountStatus,
+  authUser,
+  lock,
+  resumeSession,
+  signIn,
+  signOut,
+  unlock,
+  whenLocked,
+  withSession,
+} from "../src/worker/account";
+import { scheduleClipboardClear } from "../src/worker/clipboard";
+import {
+  acknowledgeConflict,
+  openConflicts,
+  pullConflict,
+} from "../src/worker/conflicts";
+import {
+  captureCredential,
+  commitDraft,
+  dismissDraft,
+  editDraft,
+  forgetFillGrants,
+  getCredential,
+  listLogins,
+  listMatches,
+  listNeverSites,
+  lockedSubmit,
+  loginField,
+  neverSaveSite,
+  pageState,
+  rememberUsername,
+  removeNeverSite,
+} from "../src/worker/credentials";
+import {
+  SYNC_RETRY_ALARM,
+  retryPending,
+  syncEverything,
+} from "../src/worker/sync";
 
-function success<T>(data: T): ExtensionResponse<T> {
-  return { ok: true, data };
+/** Set while a popup opened by a page's icon is waiting for the unlock. */
+let openedFromPage = false;
+
+async function tellPages(unlocked: boolean): Promise<void> {
+  const message: PageMessage = { type: "KRYVEX_SESSION_STATE", unlocked };
+  const tabs = await chrome.tabs.query({});
+  // Tabs without our script (chrome:// pages, for example) simply reject.
+  await Promise.allSettled(
+    tabs.map(({ id }) =>
+      id === undefined ? undefined : chrome.tabs.sendMessage(id, message),
+    ),
+  );
 }
 
-function failure(error: string): ExtensionResponse<never> {
-  return { ok: false, error };
+/** What each tab has just submitted and is still being dealt with. */
+const submits = new Map<number, Promise<unknown>>();
+
+/** One after the other per tab: each submit builds on the one before it. */
+async function inTabOrder<T>(
+  tabId: number,
+  submit: () => Promise<T>,
+): Promise<T> {
+  const before = submits.get(tabId) ?? Promise.resolve();
+  const current = before.catch(() => undefined).then(submit);
+  submits.set(tabId, current);
+  try {
+    return await current;
+  } finally {
+    if (submits.get(tabId) === current) submits.delete(tabId);
+  }
 }
 
-function contentSender(
+/** Requests a web page's content script may make. Never account details. */
+async function handleContentRequest(
+  request: ContentRequest,
   sender: chrome.runtime.MessageSender,
-  requestUrl: string,
-): { tabId: number; url: string } {
-  return validateContentSender({
+): Promise<unknown> {
+  const page = validateContentSender({
     extensionId: sender.id,
     runtimeId: chrome.runtime.id,
     frameId: sender.frameId,
     tabId: sender.tab?.id,
     senderUrl: sender.url,
-    requestUrl,
+    requestUrl: request.url,
     allowLocalhostHttp,
   });
-}
-
-function extensionPageSender(sender: chrome.runtime.MessageSender): void {
-  if (sender.id !== chrome.runtime.id || sender.tab) {
-    throw new Error("Open the Kryvex extension to perform this action.");
+  switch (request.type) {
+    case "GET_PAGE_STATE":
+      // A fast site loads its next page before the submit has been stored.
+      await submits.get(page.tabId)?.catch(() => undefined);
+      return pageState(page);
+    case "LIST_MATCHES":
+      return listMatches(page);
+    case "GET_CREDENTIAL":
+      return getCredential(page, request.itemId, request.grant, request.part);
+    case "CAPTURE_CREDENTIAL":
+      return inTabOrder(page.tabId, () => captureCredential(page, request));
+    case "LOCKED_SUBMIT":
+      return inTabOrder(page.tabId, () => lockedSubmit(page, request.kind));
+    case "LOCKED_NOTICE_SHOWN":
+      return settleLockedNotice(page.tabId);
+    case "REMEMBER_USERNAME":
+      return inTabOrder(page.tabId, () =>
+        rememberUsername(page, request.username),
+      );
+    case "SUGGEST_PASSWORD":
+      // Requires an unlocked vault so the new password can be kept safe.
+      return withSession(async () => {
+        await touchUnlockedSession();
+        return suggestPassword(request);
+      });
+    case "EDIT_DRAFT":
+      return editDraft(page, request.draftId, request.username.trim());
+    case "COMMIT_DRAFT":
+      return commitDraft(
+        page,
+        request.draftId,
+        request.action,
+        request.targetItemId,
+      );
+    case "DISMISS_DRAFT":
+      return dismissDraft(page, request.draftId);
+    case "NEVER_SAVE":
+      return neverSaveSite(page, request.draftId);
+    case "OPEN_POPUP":
+      openedFromPage = true;
+      try {
+        await chrome.action.openPopup();
+        return null;
+      } catch {
+        openedFromPage = false;
+        throw new ExtensionError(
+          "popup-unavailable",
+          "Open Kryvex from Chrome’s toolbar to continue.",
+        );
+      }
+    case "PULL_CONFLICT":
+      return pullConflict(page, request.conflictId);
+    case "CONFLICT_RESOLVED":
+      return acknowledgeConflict(page, request.conflictId);
   }
 }
 
-async function broadcastSessionState(): Promise<void> {
-  const status = await getStatus();
-  const tabs = await chrome.tabs.query({});
-  await Promise.allSettled(
-    tabs
-      .filter((tab) => typeof tab.id === "number")
-      .map((tab) =>
-        chrome.tabs.sendMessage(tab.id!, {
-          type: "KRYVEX_SESSION_STATE",
-          state: status.state,
-        }),
-      ),
-  );
+/** Requests only Kryvex's own popup may make. */
+async function handlePopupRequest(request: PopupRequest): Promise<unknown> {
+  switch (request.type) {
+    case "GET_STATUS": {
+      const status = { ...(await accountStatus()), openedFromPage };
+      openedFromPage = false;
+      return status;
+    }
+    case "SIGN_IN":
+      await signIn(request.email, request.masterPassword);
+      void tellPages(true);
+      return accountStatus();
+    case "UNLOCK":
+      await unlock(request.masterPassword);
+      void tellPages(true);
+      return accountStatus();
+    case "LOCK":
+      await lock();
+      return accountStatus();
+    case "SIGN_OUT":
+      await signOut(request.discardUnsynced);
+      return accountStatus();
+    case "SYNC_NOW":
+      await withSession((session) => syncEverything(session.uid));
+      return accountStatus();
+    case "LIST_LOGINS":
+      return listLogins(request.siteUrl);
+    case "GET_LOGIN_FIELD":
+      return loginField(request.itemId, request.field);
+    case "CLIPBOARD_WRITTEN":
+      return scheduleClipboardClear();
+    case "LIST_NEVER_SITES":
+      return listNeverSites();
+    case "REMOVE_NEVER_SITE":
+      return removeNeverSite(request.hostname);
+    case "OPEN_CONFLICTS":
+      return openConflicts();
+  }
 }
 
-async function handleRequest(
+async function route(
   raw: unknown,
   sender: chrome.runtime.MessageSender,
 ): Promise<ExtensionResponse> {
-  const parsed = extensionRequestSchema.safeParse(raw);
-  if (!parsed.success) return failure("Invalid extension request.");
-  const request = parsed.data;
-
   try {
-    switch (request.type) {
-      case "GET_STATUS":
-        return success(await getStatus());
-      case "SIGN_IN":
-        extensionPageSender(sender);
-        await signInAndUnlock(request.email, request.masterPassword);
-        await broadcastSessionState();
-        return success(await getStatus());
-      case "UNLOCK":
-        extensionPageSender(sender);
-        await unlock(request.masterPassword);
-        await broadcastSessionState();
-        return success(await getStatus());
-      case "LOCK":
-        extensionPageSender(sender);
-        await lock();
-        await broadcastSessionState();
-        return success(await getStatus());
-      case "SIGN_OUT":
-        extensionPageSender(sender);
-        await signOut();
-        await broadcastSessionState();
-        return success(await getStatus());
-      case "SYNC_NOW":
-        extensionPageSender(sender);
-        await syncNow();
-        return success(await getStatus());
-      case "OPEN_POPUP": {
-        contentSender(sender, sender.url ?? "");
-        await chrome.action.openPopup();
-        return success(null);
-      }
-      case "LIST_MATCHES": {
-        const page = contentSender(sender, request.url);
-        return success(await listMatches(page.tabId, page.url));
-      }
-      case "GET_CREDENTIAL": {
-        const page = contentSender(sender, request.url);
-        return success(
-          await getCredential(
-            page.tabId,
-            page.url,
-            request.itemId,
-            request.grant,
-          ),
-        );
-      }
-      case "CAPTURE_CREDENTIAL": {
-        const page = contentSender(sender, request.url);
-        return success(
-          await captureCredential(
-            page.tabId,
-            page.url,
-            request.username,
-            request.password,
-            request.kind,
-          ),
-        );
-      }
-      case "GET_PENDING_PROMPT": {
-        const page = contentSender(sender, request.url);
-        return success(await getPendingPrompt(page.tabId, page.url));
-      }
-      case "COMMIT_DRAFT": {
-        const page = contentSender(sender, request.url);
-        return success(
-          await commitDraft(
-            page.tabId,
-            page.url,
-            request.draftId,
-            request.action,
-            request.targetItemId,
-          ),
-        );
-      }
-      case "DISMISS_DRAFT":
-        contentSender(sender, request.url);
-        await dismissDraft(request.draftId);
-        return success(null);
-      case "LIST_CONFLICTS":
-        extensionPageSender(sender);
-        return success(await listConflicts());
-      case "OPEN_CONFLICTS":
-        extensionPageSender(sender);
-        await openConflicts(request.conflictId);
-        return success(null);
-      case "PULL_CONFLICT": {
-        const page = contentSender(sender, sender.url ?? "");
-        return success(
-          await pullConflict(page.tabId, page.url, request.conflictId),
-        );
-      }
-      case "CONFLICT_RESOLVED": {
-        const page = contentSender(sender, sender.url ?? "");
-        await acknowledgeConflictResolution(
-          page.tabId,
-          page.url,
-          request.conflictId,
-        );
-        return success(null);
-      }
+    const fromPopup = isExtensionPageSender({
+      extensionId: sender.id,
+      runtimeId: chrome.runtime.id,
+      origin: sender.origin,
+      senderUrl: sender.url,
+      extensionOrigin: chrome.runtime.getURL("").replace(/\/$/, ""),
+    });
+    const parsed = fromPopup
+      ? popupRequestSchema.safeParse(raw)
+      : contentRequestSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new ExtensionError("failed", "Invalid Kryvex request.");
     }
+    const data = fromPopup
+      ? await handlePopupRequest(parsed.data as PopupRequest)
+      : await handleContentRequest(parsed.data as ContentRequest, sender);
+    return { ok: true, data: data ?? null };
   } catch (error) {
-    if (request.type === "SIGN_IN") {
-      return failure(
-        "Unable to sign in. Check your email and master password.",
-      );
-    }
-    if (request.type === "UNLOCK") {
-      return failure("Unable to unlock. Check your master password.");
-    }
-    return failure(
-      error instanceof Error
-        ? error.message
-        : "Kryvex could not complete this action.",
-    );
+    return errorResponse(error);
   }
 }
 
 export default defineBackground(() => {
   void configureSessionStorage();
+  whenLocked(() => {
+    forgetFillGrants();
+    void tellPages(false);
+  });
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    void handleRequest(message, sender).then(sendResponse);
+    void route(message, sender).then(sendResponse);
     return true;
   });
 
+  // Opened by a page while a login is being typed; see submitLine.ts.
+  chrome.runtime.onConnect.addListener((port) => {
+    const { name, sender } = port;
+    if (name !== SUBMIT_PORT || !sender) return;
+    port.onMessage.addListener((message: { id: number; request?: unknown }) => {
+      // Without a request it only keeps this worker awake.
+      if (message.request === undefined) return;
+      void route(message.request, sender).then((response) => {
+        try {
+          port.postMessage({ id: message.id, response });
+        } catch {
+          // The page is gone; the next one asks for the stored draft.
+        }
+      });
+    });
+  });
+
   chrome.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name !== AUTO_LOCK_ALARM) return;
-    void lock().then(broadcastSessionState);
+    if (alarm.name === AUTO_LOCK_ALARM) void lock();
+    if (alarm.name === SYNC_RETRY_ALARM) {
+      void authUser()
+        .then((user) => (user ? retryPending(user.uid) : undefined))
+        .catch(() => undefined);
+    }
   });
 
-  chrome.runtime.onInstalled.addListener(() => {
-    void lock();
+  chrome.runtime.onInstalled.addListener(() => void lock());
+
+  chrome.permissions.onAdded.addListener((added) => {
+    if (isSavingPermission(added)) void applyKryvexSaving();
   });
 
-  void getUnlockedSession().then((session) => {
-    if (!session) return;
-    void reconcileVault(session.uid);
-    session.vaultEncryptionKey.fill(0);
-  });
+  void applyKryvexSaving().catch(() => undefined);
+  void hasUnlockedSession()
+    .then((unlocked) => (unlocked ? resumeSession() : undefined))
+    .catch(() => undefined);
 });

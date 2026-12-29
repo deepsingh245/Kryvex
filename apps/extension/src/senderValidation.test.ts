@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { validateContentSender } from "./senderValidation";
+import {
+  isExtensionPageSender,
+  validateContentSender,
+} from "./senderValidation";
 
 const valid = {
   extensionId: "extension-id",
@@ -40,5 +43,33 @@ describe("validateContentSender", () => {
         requestUrl: "http://accounts.example.com/sign-in",
       }),
     ).toThrow();
+  });
+});
+
+describe("isExtensionPageSender", () => {
+  const popup = {
+    extensionId: "extension-id",
+    runtimeId: "extension-id",
+    extensionOrigin: "chrome-extension://extension-id",
+    origin: "chrome-extension://extension-id",
+    senderUrl: "chrome-extension://extension-id/popup.html",
+  } as const;
+
+  it("accepts Kryvex's own pages", () => {
+    expect(isExtensionPageSender(popup)).toBe(true);
+  });
+
+  it("rejects content scripts, other extensions and look-alike addresses", () => {
+    for (const forged of [
+      // A content script has our id, but the web page's origin.
+      { origin: "https://shop.test", senderUrl: "https://shop.test/login" },
+      { origin: "https://shop.test" },
+      { origin: undefined },
+      { senderUrl: undefined },
+      { senderUrl: "chrome-extension://extension-id.evil.test/popup.html" },
+      { extensionId: "another-extension" },
+    ]) {
+      expect(isExtensionPageSender({ ...popup, ...forged })).toBe(false);
+    }
   });
 });

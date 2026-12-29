@@ -1,73 +1,12 @@
-import { z } from "zod";
+/**
+ * Message contracts between the page script, the popup and the worker.
+ * Types only: the worker validates every request with the zod schemas in
+ * requestSchemas.ts, which stay out of the script injected into web pages.
+ */
+import { ExtensionError, type ErrorCode } from "./errors";
+import type { ContentRequest, PopupRequest } from "./requestSchemas";
 
-const urlSchema = z
-  .string()
-  .url()
-  .max(4096)
-  .refine((value) => {
-    const protocol = new URL(value).protocol;
-    return protocol === "https:" || protocol === "http:";
-  });
-const idSchema = z.string().min(1).max(256);
-
-export const extensionRequestSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("GET_STATUS") }),
-  z.object({
-    type: z.literal("SIGN_IN"),
-    email: z.string().email().max(320),
-    masterPassword: z.string().min(1).max(4096),
-  }),
-  z.object({
-    type: z.literal("UNLOCK"),
-    masterPassword: z.string().min(1).max(4096),
-  }),
-  z.object({ type: z.literal("LOCK") }),
-  z.object({ type: z.literal("SIGN_OUT") }),
-  z.object({ type: z.literal("SYNC_NOW") }),
-  z.object({ type: z.literal("OPEN_POPUP") }),
-  z.object({ type: z.literal("LIST_MATCHES"), url: urlSchema }),
-  z.object({
-    type: z.literal("GET_CREDENTIAL"),
-    url: urlSchema,
-    itemId: idSchema,
-    grant: idSchema,
-  }),
-  z.object({
-    type: z.literal("CAPTURE_CREDENTIAL"),
-    url: urlSchema,
-    username: z.string().max(1024),
-    password: z.string().min(1).max(4096),
-    kind: z.enum(["signin", "signup", "password-change"]),
-  }),
-  z.object({ type: z.literal("GET_PENDING_PROMPT"), url: urlSchema }),
-  z.object({
-    type: z.literal("COMMIT_DRAFT"),
-    url: urlSchema,
-    draftId: idSchema,
-    action: z.enum(["save", "update", "save-new"]),
-    targetItemId: idSchema.optional(),
-  }),
-  z.object({
-    type: z.literal("DISMISS_DRAFT"),
-    url: urlSchema,
-    draftId: idSchema,
-  }),
-  z.object({ type: z.literal("LIST_CONFLICTS") }),
-  z.object({
-    type: z.literal("OPEN_CONFLICTS"),
-    conflictId: idSchema.optional(),
-  }),
-  z.object({
-    type: z.literal("PULL_CONFLICT"),
-    conflictId: idSchema.optional(),
-  }),
-  z.object({
-    type: z.literal("CONFLICT_RESOLVED"),
-    conflictId: idSchema,
-  }),
-]);
-
-export type ExtensionRequest = z.infer<typeof extensionRequestSchema>;
+export type { ContentRequest, PopupRequest } from "./requestSchemas";
 
 export interface MatchSummary {
   itemId: string;
@@ -75,27 +14,115 @@ export interface MatchSummary {
   username: string;
 }
 
+/** Which kind of form a captured login came from. */
+export type CaptureKind = "signin" | "signup" | "password-change";
+
 export interface PendingPrompt {
   draftId: string;
   mode: "save" | "update" | "choose";
+  kind: CaptureKind;
   hostname: string;
   username: string;
   candidates: MatchSummary[];
+  /** Kryvex made up this password, so nobody could type it again. */
+  created: boolean;
+  /** The form with it was submitted, as far as Kryvex could tell. */
+  sent: boolean;
   expiresAt: number;
 }
 
+/** A login that could not be kept, or not be saved yet, for being locked. */
+export interface LockedNotice {
+  hostname: string;
+  kind: CaptureKind;
+  /** A password Kryvex created is waiting for the vault to be opened. */
+  created: boolean;
+  expiresAt: number;
+}
+
+/** Everything a page needs when it loads. Deliberately no account details. */
+export interface PageState {
+  unlocked: boolean;
+  prompt: PendingPrompt | null;
+  /** What the user has not been told yet, or has to unlock for. */
+  lockedNotice: LockedNotice | null;
+}
+
+export type CaptureResult =
+  | { status: "unchanged" | "ignored" }
+  | { status: "drafted"; prompt: PendingPrompt }
+  /** Nothing new was kept. The notice is null if this site was told before. */
+  | { status: "locked"; notice: LockedNotice | null };
+
+export type SaveResult = "synced" | "pending" | "conflict";
+
 export interface ExtensionStatus {
-  state: "SIGNED_OUT" | "LOCKED" | "UNLOCKED";
+  state: "NOT_CONFIGURED" | "SIGNED_OUT" | "LOCKED" | "UNLOCKED";
   email?: string;
-  expiresAt?: number;
   conflictCount: number;
+  /** Saved here but not yet accepted by the server. */
+  pendingCount: number;
+  lastSync: { at: number; ok: boolean } | null;
+  /** A page asked for the popup, so return there once unlocked. */
+  openedFromPage?: boolean;
+}
+
+export interface LoginListItem extends MatchSummary {
+  website: string;
+  onThisSite: boolean;
+  favorite: boolean;
 }
 
 export type ExtensionResponse<T = unknown> =
-  { ok: true; data: T } | { ok: false; error: string };
+  { ok: true; data: T } | { ok: false; error: string; code: ErrorCode };
 
-export async function sendExtensionRequest<T>(
-  request: ExtensionRequest,
-): Promise<ExtensionResponse<T>> {
-  return (await chrome.runtime.sendMessage(request)) as ExtensionResponse<T>;
+/** Name of the connection a page keeps open while a login is being typed. */
+export const SUBMIT_PORT = "kryvex-submit";
+
+/** Messages the worker sends to pages. */
+export type PageMessage =
+  | { type: "KRYVEX_SESSION_STATE"; unlocked: boolean }
+  | { type: "KRYVEX_PAGE_URL" };
+
+/**
+ * The data in the worker's answer, or an ExtensionError. After Kryvex updates
+ * itself, scripts already running in open tabs lose their connection for
+ * good; that case gets its own code so the page can ask for a refresh instead
+ * of doing nothing.
+ */
+export function readResponse<T>(response: ExtensionResponse<T> | undefined): T {
+  if (!response) {
+    throw chrome.runtime?.id
+      ? new ExtensionError("failed", "Kryvex did not respond. Try again.")
+      : new ExtensionError(
+          "extension-updated",
+          "Kryvex was updated. Refresh this page to keep using it here.",
+        );
+  }
+  if (!response.ok) throw new ExtensionError(response.code, response.error);
+  return response.data;
+}
+
+/** Sends a request to the worker and returns its data. */
+export async function requestWorker<T>(
+  request: ContentRequest | PopupRequest,
+): Promise<T> {
+  let response: ExtensionResponse<T> | undefined;
+  try {
+    response = (await chrome.runtime.sendMessage(request)) as
+      ExtensionResponse<T> | undefined;
+  } catch {
+    response = undefined;
+  }
+  return readResponse(response);
+}
+
+export function errorCode(error: unknown): ErrorCode {
+  return error instanceof ExtensionError ? error.code : "failed";
+}
+
+export function errorMessage(error: unknown): string {
+  return error instanceof ExtensionError
+    ? error.message
+    : "Something went wrong. Try again.";
 }

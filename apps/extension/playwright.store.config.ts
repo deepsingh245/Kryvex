@@ -1,18 +1,10 @@
 import { defineConfig } from "@playwright/test";
 
+/** Draws the Chrome Web Store screenshots. Needs the Firebase emulator. */
 export default defineConfig({
   testDir: "./tests/store",
-  timeout: 30_000,
-  fullyParallel: false,
+  timeout: 60_000,
   workers: 1,
   reporter: "list",
-  use: {
-    baseURL: "http://127.0.0.1:4317",
-    viewport: { width: 1280, height: 800 },
-  },
-  webServer: {
-    command: "node tests/fixtures/server.mjs",
-    port: 4317,
-    reuseExistingServer: false,
-  },
+  use: { actionTimeout: 10_000 },
 });

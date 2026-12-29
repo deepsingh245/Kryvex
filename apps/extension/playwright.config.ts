@@ -1,17 +1,14 @@
 import { defineConfig } from "@playwright/test";
 
+/**
+ * Needs the Firebase emulator; `pnpm test:e2e` in the repository root
+ * starts it. Files run side by side, each with its own browser and account.
+ */
 export default defineConfig({
   testDir: "./tests/e2e",
-  timeout: 30_000,
+  timeout: 45_000,
   fullyParallel: false,
-  workers: 1,
+  workers: 3,
   reporter: "list",
-  use: {
-    baseURL: "http://127.0.0.1:4317",
-  },
-  webServer: {
-    command: "node tests/fixtures/server.mjs",
-    port: 4317,
-    reuseExistingServer: false,
-  },
+  use: { actionTimeout: 10_000 },
 });

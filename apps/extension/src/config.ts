@@ -13,6 +13,13 @@ export const extensionFirebaseEmulatorEnv = {
   host: import.meta.env.WXT_FIREBASE_EMULATOR_HOST,
 };
 
+/** False for a build made without its `.env.local`; the popup then says so. */
+export const isExtensionConfigured = Boolean(
+  extensionFirebaseConfig.apiKey &&
+  extensionFirebaseConfig.projectId &&
+  extensionFirebaseConfig.appId,
+);
+
 export const allowLocalhostHttp = import.meta.env.DEV;
 
 export const kryvexWebOrigin = (
