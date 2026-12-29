@@ -127,6 +127,10 @@ A selection counts only if Chrome confirms (IntersectionObserver
 and when it was released. A page that covers or fades the list to steal a click
 gets nothing filled.
 
+Both the click on the icon and the fill look the form up again
+(`src/content/currentForm.ts`). If the page has moved on to another step, that
+step is filled; a field that is no longer on screen never is.
+
 ## 6. Save and update
 
 Trusted submit events, Enter, and clicks on the form's own submit button count
@@ -142,14 +146,20 @@ Unlocked, the worker encrypts the login into one draft per tab, kept for five
 minutes. The card appears only once the login appears to have worked
 (`src/content/outcome.ts`):
 
-- the form is gone for a second, on this page or the next one; or
-- it is still there after five seconds with no sign of a refusal (a marked or
-  emptied field, or a new error message); or
-- a password-change page reports success.
+- the form is gone for a second, on this page or the next one. Signing in has no
+  other proof: while its form is there, Kryvex does not ask; or
+- a sign-up moves to a step without a password, with no sign of a refusal; or
+- a password-change page reports success, or still shows its form after five
+  seconds with no sign of a refusal.
 
-A sign-in form that is back after a navigation means the attempt failed. A
-login that was refused is forgotten after those five seconds, or as soon as the
-user goes on: a mistyped password must not come up on a later page and replace
+Signs of a refusal are a marked or emptied field and new error text around the
+form (`src/content/reaction.ts`). Beside a sign-in form, any new message counts.
+Disabled fields mean the site is still busy. A sign-in form that is back after
+a navigation means the attempt failed. If a slow site brings the form back with
+a refusal within ten seconds, the card is taken away again.
+
+A login that was refused is forgotten after five seconds, or as soon as the user
+goes on: a mistyped password must not come up on a later page and replace
 one that is right. Any newer attempt in the tab, even one that needs no card,
 has the same effect. When the page allows both readings, for example a second
 sign-up step with a message, nothing happens until the next page tells.
@@ -186,6 +196,7 @@ once, so the password survives even if the submit is missed.
 Nobody else knows such a password, so losing the draft would lock the user out
 of the new account. It is therefore kept for an hour, is not forgotten when the
 site seems to refuse it, and Escape does not close its card. It also outlives
+the "Never for this site" list, which is about logins the user typed, and
 locking: only ciphertext remains, as in the cache, and a notice asks to unlock
 and save it. It goes away when it is saved or declined, when another login is
 submitted in that tab, on sign-out, and when Chrome closes.

@@ -16,7 +16,7 @@ let account: TestAccount;
 let changedId: string;
 
 test.beforeAll(async () => {
-  account = await createAccount({ clipboardClearSeconds: 2 });
+  account = await createAccount({ clipboardClearSeconds: 5 });
   await Promise.all([
     account.addItem(login(SITE, "ana", "portal-secret", "Portal")),
     account.addItem(
@@ -52,7 +52,7 @@ test("searches logins and copies a password that then disappears", async () => {
   await expect(popup.getByRole("listitem")).toHaveCount(1);
   await popup.getByRole("button", { name: "Copy password for Bank" }).click();
   await expect(popup.getByRole("status")).toContainText(
-    "Password copied. It clears in 2 seconds.",
+    "Password copied. It clears in 5 seconds.",
   );
   expect(await clipboard()).toBe("bank-secret");
 
@@ -64,7 +64,7 @@ test("searches logins and copies a password that then disappears", async () => {
   await expect.poll(clipboard).toBe("bank-secret");
   // The countdown must survive the popup, which closes on any click outside.
   await popup.close();
-  await expect.poll(clipboard, { timeout: 6_000 }).toBe("");
+  await expect.poll(clipboard, { timeout: 12_000 }).toBe("");
 });
 
 test("puts logins for the open site first", async () => {

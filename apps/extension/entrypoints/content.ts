@@ -1,8 +1,9 @@
 import { normalizeLoginOrigin } from "@kryvex/vault/login-origin";
 import { allowLocalhostHttp, kryvexWebOrigin } from "../src/config";
 import { connectConflictPage } from "../src/content/conflictBridge";
-import { eventElement, UI_ATTRIBUTE } from "../src/content/dom";
-import { FieldIcons } from "../src/content/fieldIcons";
+import { currentForm } from "../src/content/currentForm";
+import { eventElement, focusedElement, UI_ATTRIBUTE } from "../src/content/dom";
+import { FieldIcons, iconField } from "../src/content/fieldIcons";
 import { followTheme } from "../src/content/layer";
 import { stopWatching, watchOutcome } from "../src/content/outcome";
 import {
@@ -215,9 +216,17 @@ function start(): void {
     }
   }
 
-  const icons = new FieldIcons(
-    (login, field, byKeyboard) => void press(login, field, byKeyboard),
-  );
+  const icons = new FieldIcons((login, field, byKeyboard) => {
+    // The page may have moved on since the icon was drawn.
+    const logins = scanner.now();
+    const current = currentForm(login, undefined, logins);
+    const target =
+      current && fieldsOf(current).includes(field)
+        ? field
+        : current && iconField(current, focusedElement());
+    icons.update(logins);
+    if (current && target) void press(current, target, byKeyboard);
+  });
   let frame = 0;
   const follow = () => {
     cancelAnimationFrame(frame);
@@ -282,6 +291,8 @@ function start(): void {
     "click",
     (event) => {
       if (!event.isTrusted) return;
+      // Going to the next step may leave the icon where no field is any more.
+      follow();
       const target = eventElement(event);
       const control = target && controlFrom(target);
       if (!control) return;

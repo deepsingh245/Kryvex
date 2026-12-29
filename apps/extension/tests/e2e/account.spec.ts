@@ -32,7 +32,10 @@ test("says what went wrong when signing in", async () => {
   const popup = await browser.openPopup();
   const wrong = "That email and master password don’t match.";
   await signIn(popup, account.email, "not-the-password");
-  await expect(popup.getByRole("alert")).toHaveText(wrong);
+  // The first sign-in of a run also waits for the server to start.
+  await expect(popup.getByRole("alert")).toHaveText(wrong, {
+    timeout: 20_000,
+  });
   // An unknown address gets the same answer, so accounts cannot be probed.
   await signIn(popup, "nobody@kryvex.test", account.masterPassword);
   await expect(popup.getByRole("alert")).toHaveText(wrong);

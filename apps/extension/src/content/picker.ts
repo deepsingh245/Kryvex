@@ -1,13 +1,14 @@
 /** The small panel under a field: choose a login, or create a password. */
 import { ExtensionError } from "../errors";
-import { detectLoginForms, fieldsOf, type LoginForm } from "../formDetection";
+import type { LoginForm } from "../formDetection";
 import {
   errorCode,
   errorMessage,
   requestWorker,
   type MatchSummary,
 } from "../messages";
-import { detection, typeValue } from "./dom";
+import { currentForm } from "./currentForm";
+import { typeValue } from "./dom";
 import { purposeOf } from "./fieldIcons";
 import { button, element, iconButton } from "./layer";
 import { closePanel, openPanel, type Panel } from "./panel";
@@ -17,15 +18,13 @@ type Part = "login" | "username" | "password";
 const COVERED =
   "Something on this page covers this list, so nothing was filled. Copy the login from Kryvex in Chrome’s toolbar.";
 
-/** The same form as it is on the page now; frameworks may have rebuilt it. */
-function refreshed(login: LoginForm): LoginForm {
-  const fields = fieldsOf(login);
-  return (
-    detectLoginForms(document, detection).find((current) =>
-      fieldsOf(current).some((field) => fields.includes(field)),
-    ) ?? login
-  );
-}
+const CHANGED =
+  "This form has changed, so nothing was filled. Close this and use the Kryvex icon again.";
+
+const takesLogin = ({ kind }: LoginForm) =>
+  kind === "signin" || kind === "username-step" || kind === "password-change";
+const takesNewPassword = ({ newPasswords }: LoginForm) =>
+  newPasswords.length > 0;
 
 async function fetchCredential(
   itemId: string,
@@ -55,7 +54,8 @@ async function fetchCredential(
 }
 
 async function fill(login: LoginForm, match: MatchSummary, grant: string) {
-  const current = refreshed(login);
+  const current = currentForm(login, takesLogin);
+  if (!current) throw new ExtensionError("failed", CHANGED);
   const part: Part =
     current.kind === "username-step"
       ? "username"
@@ -197,7 +197,11 @@ async function showGenerator(
       const foot = element("div", "foot");
       foot.append(
         button("main", "Use password", () => {
-          const current = refreshed(login);
+          const current = currentForm(login, takesNewPassword);
+          if (!current) {
+            problem.textContent = CHANGED;
+            return;
+          }
           for (const target of current.newPasswords) {
             typeValue(target, password);
           }

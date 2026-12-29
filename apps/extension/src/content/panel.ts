@@ -1,3 +1,4 @@
+import { ExtensionError } from "../errors";
 import {
   createLayer,
   element,
@@ -78,6 +79,9 @@ export function raisePanel(): void {
   open?.layer.raise();
 }
 
+/** Chrome answers within a few redraws; a busy page can take longer. */
+const SIGHT_TIMEOUT_MS = 3_000;
+
 /**
  * Asks Chrome whether a layer is truly visible: nothing over it, not even
  * something clicks pass through, and not faded or distorted. A hostile page
@@ -85,11 +89,31 @@ export function raisePanel(): void {
  */
 function watchSight(host: HTMLElement): Sight {
   let visible = false;
+  let isAnswered = false;
   let answer: () => void = () => undefined;
   const answered = new Promise<void>((resolve) => {
-    answer = resolve;
+    answer = () => {
+      isAnswered = true;
+      resolve();
+    };
   });
-  const now = () => answered.then(() => visible);
+  // Chrome looks only when it redraws, which a page at rest may not do for a
+  // long time. Asking for frames keeps it going until there is an answer.
+  let frame = 0;
+  const redraw = () => {
+    if (!isAnswered) frame = requestAnimationFrame(redraw);
+  };
+  redraw();
+  const now = async (): Promise<boolean> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, SIGHT_TIMEOUT_MS);
+    });
+    await Promise.race([answered, late]);
+    clearTimeout(timer);
+    if (isAnswered) return visible;
+    throw new ExtensionError("failed", "Chrome was busy. Please click again.");
+  };
 
   const observer = new IntersectionObserver(
     (entries) => {
@@ -107,7 +131,10 @@ function watchSight(host: HTMLElement): Sight {
   // the panel just before the button is released.
   let pressed: Promise<boolean> | undefined;
   host.addEventListener("pointerdown", (event) => {
-    if (event.isTrusted) pressed = now();
+    if (!event.isTrusted) return;
+    pressed = now();
+    // Reported by the click, if there is one.
+    pressed.catch(() => undefined);
   });
 
   return {
@@ -117,7 +144,10 @@ function watchSight(host: HTMLElement): Sight {
       pressed = undefined;
       return atPress && (await now());
     },
-    stop: () => observer.disconnect(),
+    stop: () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    },
   };
 }
 

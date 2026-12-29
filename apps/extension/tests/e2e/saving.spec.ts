@@ -159,6 +159,9 @@ test("takes its question back when a slow site returns to the form", async () =>
   await signIn("right");
   await expect(page.getByText("Dashboard")).toBeVisible();
   await ui.staysOpen("Save login?");
+  // Answered, or the next test would count its draft.
+  await ui.click("Close");
+  await ui.closes();
 });
 
 test("does not react to buttons that do not sign in", async () => {

@@ -278,10 +278,17 @@ export class KryvexUi {
   }
 
   async clickIcon(index = 0): Promise<void> {
+    let icon: Box | undefined;
     await expect
-      .poll(async () => (await this.icons()).length, { timeout: 8_000 })
-      .toBeGreaterThan(index);
-    const { x, y } = middle((await this.icons())[index]!);
+      .poll(
+        async () => {
+          icon = (await this.icons())[index];
+          return icon !== undefined;
+        },
+        { timeout: 8_000 },
+      )
+      .toBe(true);
+    const { x, y } = middle(icon!);
     await this.page.mouse.click(x, y);
   }
 

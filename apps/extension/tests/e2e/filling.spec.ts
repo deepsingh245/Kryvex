@@ -222,6 +222,29 @@ for (const [place, { css, next }] of Object.entries({
   });
 }
 
+test("fills the step on screen when its icon is clicked at once", async () => {
+  const { page, ui } = await visit(
+    html(`<style>#frame { overflow: hidden } #steps { display: flex; width: 200% }
+        #steps > * { width: 50% }</style><form><h1>Sign in</h1>
+      <div id="frame"><div id="steps">
+        <label>Email <input name="login" autocomplete="username"></label>
+        <div><label>Password <input type="password"></label></div>
+      </div></div>
+      <button type="button" onclick='steps.style.transform = "translateX(-50%)"'>Continue</button></form>`),
+  );
+  await iconSitsIn(ui, page.getByLabel("Email"));
+  // The list is open for the email while the password takes its place.
+  await ui.clickIcon();
+  await ui.shows("Choose a login");
+  await page.evaluate(() => {
+    document.getElementById("steps")!.style.transform = "translateX(-50%)";
+  });
+  await ui.click(/^ana@/);
+  await ui.closes();
+  expect(await value(page, "Password")).toBe("ana-secret");
+  expect(await value(page, "Email")).toBe("");
+});
+
 test("is not put off by what a site draws inside its own fields", async () => {
   const { page, ui } = await visit(
     html(`<style>
