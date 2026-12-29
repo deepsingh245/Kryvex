@@ -229,8 +229,17 @@ build spec §18.
 | Chrome extension is an independent MV3 client with extension-safe Firebase Auth; Firebase Auth persistence is only `AUTHENTICATED_LOCKED`, and the VEK is held only in trusted `chrome.storage.session` behind alarm-based inactivity expiry | A web-tab relay would couple autofill availability and security to an open page. Independent unlock preserves the existing sign-in/unlock separation. Session storage survives MV3 worker suspension but clears on browser/extension lifecycle boundaries; content scripts cannot access it | apps/extension, packages/firebase/src/appExtension.ts, docs/AUTOFILL_ARCHITECTURE.md |
 | Browser matching is exact normalized hostname and filling is click-only; one-time grants bind tab, top frame, origin, expiry and item IDs | Avoids sibling-subdomain credential disclosure, stale navigation requests, and automatic secret injection into a page. Production is HTTPS-only; localhost HTTP exists only in development | packages/vault/src/loginOrigin.ts, apps/extension/src/senderValidation.ts, apps/extension/entrypoints/content.ts |
 | Extension offline state and capture drafts are ciphertext-only; persistent writes are guarded against plaintext credential/key fields | MV3 workers are ephemeral, so durable encrypted cache/sync bookkeeping is required. Plaintext credentials and raw keys must never enter IndexedDB, local/sync storage, logs, URLs, or analytics | apps/extension/src/localStore.ts, apps/extension/src/persistenceGuard.ts, apps/extension/src/session.ts |
-| Extension conflict resolution uses a short-lived, extension-opened-tab bridge to the exact configured web origin and transfers ciphertext envelopes only | Reuses the existing resolver without duplicating decryption UI in the extension. Binding the handoff to one tab/origin prevents arbitrary pages from pulling local conflicts; storing only its expiring routing metadata in trusted session storage preserves that binding across MV3 worker suspension | packages/sync/src/syncState.ts, apps/extension/src/session.ts, apps/extension/src/vaultClient.ts, apps/web/src/app/(vault)/conflicts/page.tsx |
+| Extension conflict resolution uses a short-lived, extension-opened-tab bridge to the exact configured web origin and transfers ciphertext envelopes only | Reuses the existing resolver without duplicating decryption UI in the extension. Binding the handoff to one tab/origin prevents arbitrary pages from pulling local conflicts; storing only its expiring routing metadata in trusted session storage preserves that binding across MV3 worker suspension | packages/sync/src/syncState.ts, apps/extension/src/session.ts, apps/extension/src/worker/conflicts.ts, apps/web/src/app/(vault)/conflicts/page.tsx |
 | App Check enforcement stays off for extension-required flows until Chrome extensions have a supported attestation strategy or explicit reviewed exception | The existing reCAPTCHA design is web-page-specific; blindly enforcing it would break the extension without proving the extension client is genuine | docs/DEPLOYMENT.md, apps/extension/PRIVACY.md |
+| One pure classifier decides what a login form is, for the extension's icon, filling and capture alike; no confident answer means no icon (December 2026 rebuild) | Separate guesses disagreed: an icon on every password box, prompts on any button, and a saved password typed into the wrong field | apps/extension/src/formDetection.ts, src/knownSites.test.ts |
+| The extension asks to save only once a login appears to have worked, forgets one the site refused, keeps only the latest attempt per tab, and sends submits over a port opened while the login is typed | A mistyped password must never be offered, least of all as an update of the right one. One-off messages are dropped when a fast site navigates away before the worker is awake; on such test sites a third or more of the logins were lost | apps/extension/src/content/outcome.ts, src/content/submitLine.ts, src/worker/credentials.ts |
+| A password the extension created is never forgotten on a guess, and its encrypted draft survives a lock for up to an hour | Nobody else knows it, so losing the draft locks the user out of the new account. Long forms outlast the five-minute auto-lock. Only ciphertext stays behind, as in the cache | apps/extension/src/session.ts, src/worker/credentials.ts, docs/AUTOFILL_ARCHITECTURE.md §7 |
+| Extension UI sits in the browser's top layer, inside the dialog or drop-down that holds the field, and fills only if Chrome confirms the list was visible when pressed and released | Sites close or block sign-in boxes on clicks outside them. A hostile page could hide or cover the list and steal the click | apps/extension/src/content/layer.ts, src/content/panel.ts |
+| Turning off Chrome's own password saving uses the optional `privacy` permission, offered once after the first unlock, with a switch that gives it back | Two save prompts after every login confuse people; a required permission would warn every user at install, also those who never want this | apps/extension/src/browserPasswordSaving.ts, docs/AUTOFILL_ARCHITECTURE.md §9 |
+| The extension stays off Kryvex's own web origin, except for the conflict bridge | It offered to save the master password into the vault that password opens | apps/extension/entrypoints/content.ts |
+| The extension never writes the user profile; web and mobile complete a staged master-password change | That is a Firestore transaction, which needs `XMLHttpRequest` and cannot run in an MV3 worker. A weaker write could overwrite a newer key envelope | apps/extension/src/worker/account.ts |
+| A device's own write coming back from the Firestore listener stays pending until the server answers (`isSameWrite`), on web, mobile and extension | Firestore reports a write locally before the server accepts it. Taking that for another device's change produced false conflicts; taking it for a confirmation would lose the edit if the server refused it | packages/sync/src/syncState.ts, docs/SYNC_ENGINE.md §6 |
+| The extension clears a copied password after the account's delay without checking the clipboard, and keeps its never-save list encrypted and in this browser only | Checking needs permission to read everything the user copies. A list of hostnames reveals habits | apps/extension/src/worker/clipboard.ts, src/neverSites.ts |
 | Dense list view generalized from Email/Login to every category except the Files bucket (image/pdf/file), via one field-config-driven `TypeDenseList`; secret fields stay masked behind `SecretField` reveal and keep clipboard auto-clear | Same friction as the Email case applied to every type; driving it from `ITEM_TYPE_FIELD_CONFIG` avoids a bespoke list per type. Attachments have nothing copyable inline | apps/web/src/components/vault/TypeDenseList.tsx, (vault)/page.tsx |
 | Add/Edit form regrouped into "Details" and "Organize" sections with a sticky Save/Cancel bar and an in-memory "Unsaved changes" hint; Edit moved to the Item Detail header, Delete left alone at the bottom | Old form put Tags above the real fields and Save at the very end of long forms; Edit and Delete shared equal weight side by side | packages/ui/src/components/ItemForm.tsx, item/[id]/page.tsx, item/[id]/edit/page.tsx |
 | Web lock state starts at a new `INITIALIZING` status (`initializingLockState`); route gates wait instead of treating the first render as signed out. Mobile keeps `SIGNED_OUT` as its initial state | Firebase restores a session asynchronously; the old SIGNED_OUT start bounced every refresh of a vault page to the public site | packages/vault/src/lockStateMachine.ts, apps/web (vault)/layout.tsx |
@@ -286,8 +295,9 @@ No marketing or UI copy may claim "unhackable"/"military-grade"/similar.
 ## 14. Development commands
 
 Real and verified: `pnpm install/dev/build/lint/typecheck/test`,
-`pnpm test:security` (Firestore/Storage rules against the real emulator), and
-`pnpm test:auth` (Firebase Auth + prelogin flow against the real emulator) —
+`pnpm test:security` (Firestore/Storage rules against the real emulator),
+`pnpm test:auth` (Firebase Auth + prelogin flow against the real emulator), and
+`pnpm test:e2e` (the Chrome extension in Chromium against the real emulator) —
 all via `firebase emulators:exec`. Full command surface, confirmed tooling
 versions, and TypeScript-6.0.3-under-pnpm workarounds:
 [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md).
@@ -1114,22 +1124,24 @@ Tests: new `attachmentFiles`, `AttachmentSection` and ItemForm edit cases, casca
 - If the item write fails after an upload, the attachment is orphaned (no rollback).
 - An attachment can't be replaced on an existing item.
 
-Chrome extension Track C implementation is complete in code. `apps/extension`
-adds the WXT MV3 worker, React popup, HTTPS top-frame content script, closed
-Shadow DOM field/prompt UI, extension-safe Firebase initialization, independent
-master-password unlock, alarm-backed `chrome.storage.session` VEK custody,
-encrypted IndexedDB cache, offline encrypted pending writes, exact-hostname
-click-to-fill, encrypted five-minute save/update drafts, and ciphertext-only
-conflict handoff to the existing web resolver. Shared additions are origin
-normalization in `@kryvex/vault`, extension Firebase entrypoints, and
-`importConflict` in `@kryvex/sync`; vault document/encryption/Firestore schemas
-are unchanged.
+Chrome extension (Track C), rebuilt in December 2026, is complete in code.
+`apps/extension` has the WXT MV3 worker, React popup, HTTPS top-frame page
+script, closed Shadow DOM icon and cards, independent master-password unlock,
+alarm-backed `chrome.storage.session` VEK custody, and an encrypted IndexedDB
+cache with offline saves. The rebuild replaced the field detection and the save
+flow, and added a password generator, two-step logins, vault search and copy in
+the popup, an encrypted never-save list, and a switch that turns off Chrome's
+own password saving. Design: [docs/AUTOFILL_ARCHITECTURE.md](./docs/AUTOFILL_ARCHITECTURE.md).
+It fixed the shared sync engine reporting a device's own write as a conflict,
+which also affected web. Vault documents, encryption, and Firestore schemas and
+rules are unchanged.
 
-Release remains incomplete until the Firebase emulator/staging integration
-matrix and persistent-Chromium E2E pass with a real test account, sanitized
-store screenshots are captured, operator privacy/support details replace the
-placeholders, and the reviewed production ZIP is submitted. Firebase App Check
-must not be enforced for extension-required calls before a supported extension
+`pnpm test:e2e` drives the extension in Chromium against the Firebase emulator
+and passes. Before release: try it on real sites with a test account, walk
+through `apps/extension/RELEASE_CHECKLIST.md` (it includes Chrome's permission
+prompt, which automation cannot press), replace the operator privacy/support
+placeholders, and submit the reviewed production ZIP. Firebase App Check must
+not be enforced for extension-required calls before a supported extension
 attestation strategy or reviewed exception exists.
 
 Web UX pass (post-Track C): the dense "All at once" list view now covers every

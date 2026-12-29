@@ -38,7 +38,7 @@ pnpm typecheck          # tsc --noEmit across workspaces (apps/web also runs `ne
 pnpm test               # unit tests (Vitest for packages/apps/web, Jest for apps/mobile)
 pnpm test:security      # Firestore/Storage rules tests, run only via `firebase emulators:exec`
 pnpm test:auth          # Auth/prelogin flow tests, run only via `firebase emulators:exec` (rebuilds firebase/functions first)
-pnpm test:e2e           # Playwright suites, including the Chromium extension fixture
+pnpm test:e2e           # Chrome extension in a real Chromium, run only via `firebase emulators:exec` (not in CI)
 ```
 
 The root unit-test command runs package suites one at a time so the
@@ -342,13 +342,22 @@ starts for a small monthly cost.
 
 `apps/extension` is a WXT/React/TypeScript Manifest V3 workspace. Use
 `pnpm --filter @kryvex/extension dev` for the unpacked development build,
-`build` for `.output/chrome-mv3`, and `zip` for the Web Store archive. The E2E
-script first builds in development mode, starts the local hostile-form fixture,
-and loads the unpacked extension in a fresh persistent Chromium context.
+`build` for `.output/chrome-mv3`, and `zip` for the Web Store archive.
+
+`pnpm test:e2e` starts the auth, Firestore, and functions emulators, builds the
+extension into `.output/e2e`, and drives it in fresh Chromium profiles against
+pretend websites (`tests/e2e/support/sites.ts`). That build is pinned to the
+emulator whatever `.env.local` says, and the browsers cannot reach anything
+outside this computer. With emulators already running, `pnpm --filter
+@kryvex/extension test:e2e` is enough. Install the browser once with `pnpm
+--filter @kryvex/extension exec playwright install chromium`.
+
+Playwright cannot press Chrome's own permission prompt, so the switch that turns
+off Chrome's password saving is on the manual release checklist.
 
 Production builds inject only on HTTPS. The development build adds localhost
-so emulator and form-fixture flows can be tested. See
-`apps/extension/README.md` and its release checklist before packaging.
+so emulator flows can be tested. See `apps/extension/README.md` and its release
+checklist before packaging.
 
 ## 10. Android app: local build and device testing (no Android Studio)
 

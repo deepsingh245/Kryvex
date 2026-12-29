@@ -28,6 +28,7 @@ what's implemented today.
 | Session security (auto-lock, clipboard clear)                 | Done — web                       |
 | Biometric unlock / secure key storage                         | Mobile-only, deferred            |
 | UX polish, settings screen                                    | Done — web                       |
+| Chrome extension (save, fill, generate)                       | Done — not yet published         |
 | Security hardening                                            | Next up (web)                    |
 | Release (production deploy)                                   | Not started                      |
 
@@ -88,7 +89,7 @@ Read in this order when picking up work on this project:
    - [`SYNC_ENGINE.md`](./docs/SYNC_ENGINE.md) — IDs, revisions, tombstones, conflict resolution
    - [`SECURITY_THREAT_MODEL.md`](./docs/SECURITY_THREAT_MODEL.md) — threats in/out of scope
    - [`RECOVERY.md`](./docs/RECOVERY.md) — Recovery Key / account recovery flow
-   - [`AUTOFILL_ARCHITECTURE.md`](./docs/AUTOFILL_ARCHITECTURE.md) — future autofill design
+   - [`AUTOFILL_ARCHITECTURE.md`](./docs/AUTOFILL_ARCHITECTURE.md) — Chrome extension design, future mobile autofill
    - [`DEVELOPMENT.md`](./docs/DEVELOPMENT.md) — local setup, tooling, gotchas
    - [`DEPLOYMENT.md`](./docs/DEPLOYMENT.md) — release process
 

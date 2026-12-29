@@ -384,8 +384,9 @@ Firestore+Functions+Storage release.
 Build the unpacked directory with `pnpm --filter @kryvex/extension build` and
 the submission archive with `pnpm --filter @kryvex/extension zip`. Inspect the
 generated production manifest: it must inject only on HTTPS, request only
-`storage` and `alarms`, disable incognito, and contain no localhost Firebase or
-web origin.
+`storage`, `alarms`, `offscreen`, and `clipboardWrite`, with `privacy` as the
+only optional permission, disable incognito, and contain no localhost Firebase
+or web origin.
 
 Broad HTTPS access creates a prominent user warning and additional Web Store
 review obligations. Publish the accurate permission rationale and privacy copy

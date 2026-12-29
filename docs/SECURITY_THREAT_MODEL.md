@@ -116,28 +116,55 @@ authorization; silently overwrite sync conflicts.
 - **Broad page access is bounded.** The production content script runs only in
   the top frame of HTTPS pages. Development additionally permits localhost.
   It cannot run on Chrome-internal pages, production HTTP, incognito, or
-  cross-origin frames. Permissions are only `storage` and `alarms`.
-- **Page code is untrusted.** Every content request is schema-bounded and the
-  worker revalidates extension ID, top frame, sender URL, claimed URL, exact
-  origin, tab, expiry, item membership, and a one-time random fill grant. Page
-  code never receives the VEK or a list of passwords.
-- **Filling requires intent.** Only an explicit click on the closed-Shadow-DOM
+  cross-origin frames, and it stays off Kryvex's own web origin so that the
+  master password is never offered for saving.
+- **Permissions are few and each has one use.** `storage` (session, encrypted
+  cache), `alarms` (auto-lock, sync retry), `offscreen` and `clipboardWrite`
+  (clearing a copied password). `privacy` is optional, requested only when the
+  user chooses Kryvex over Chrome's password saving, changes only
+  `passwordSavingEnabled`, and is given back when switched off. No file is
+  exposed to websites.
+- **Page code is untrusted.** Requests are split by sender: a page can never
+  issue a popup request. Every request is schema-bounded and the worker
+  revalidates extension ID, top frame, sender URL, claimed URL, exact origin,
+  tab, expiry, item membership, and a one-time random fill grant. Page code
+  never receives the VEK, account details, the vault list, or more of a login
+  than the form needs.
+- **Filling requires intent.** Only an explicit click in the closed-Shadow-DOM
   Kryvex UI returns one credential. Native setters dispatch input/change but
-  never submit. Synthetic prompt clicks are ignored.
-- **Capture is interaction-scoped.** Values are read on trusted submit, Enter,
-  or submit-button interaction, not on every keystroke. If locked, values are
-  not read or retained. If unlocked, the candidate is encrypted immediately
-  and only the encrypted five-minute draft is retained.
+  never submit. Synthetic clicks are ignored.
+- **Clicks cannot be stolen.** A hostile page, for example through XSS on a
+  site with a saved login, could hide or cover the list and lure the user into
+  clicking it. Filling therefore requires Chrome's confirmation that the list
+  was visible when the button was pressed and when it was released. The UI is
+  in the browser's top layer, out of reach of page opacity, filters, and
+  clipping.
+- **Capture is interaction-scoped.** Values are read on a trusted submit,
+  Enter, or click on the form's own submit button, not on keystrokes. If
+  locked, nothing is retained. If unlocked, the candidate is encrypted
+  immediately, only the latest attempt per tab is kept, for five minutes, and
+  the user is asked once the login appears to have worked. One that the site
+  refused is forgotten, so that it cannot replace a password that is right.
+- **Created passwords outlive locking, as ciphertext.** An unsaved password
+  that Kryvex created is the only copy, so its draft is kept for up to an hour,
+  also while locked. It is encrypted under the VEK, which locking still
+  removes, so it is worth no more to an attacker than the encrypted cache.
 - **Key custody is separate from Auth.** Firebase persistence provides only
   `AUTHENTICATED_LOCKED`. The raw VEK is kept in `chrome.storage.session` with
   `TRUSTED_CONTEXTS`; alarms enforce the inactivity deadline across worker
-  suspension. Lock, sign-out, invalid session, restart/update, and timeout
-  clear key custody. JavaScript buffer wiping is best effort, not guaranteed
-  physical erasure.
+  suspension. Lock, sign-out, invalid session, restart/update, timeout, and a
+  master-password change on another device clear key custody. Extending a
+  session takes turns with locking, so work in progress cannot undo a lock.
+  JavaScript buffer wiping is best effort, not guaranteed physical erasure.
 - **Persistent extension state is ciphertext only.** IndexedDB contains
-  `VaultItemDocument` envelopes and sync bookkeeping. A runtime guard refuses
-  plaintext credential/key-shaped fields. The extension has no analytics,
-  crash reporting, external messaging, or secret-bearing URLs.
+  `VaultItemDocument` envelopes, sync bookkeeping, and the never-save list,
+  which is encrypted because hostnames reveal habits. A runtime guard refuses
+  plaintext credential/key-shaped fields. Signing out deletes the account's
+  cache. The extension has no analytics, crash reporting, external messaging,
+  or secret-bearing URLs.
+- **The clipboard is never read.** A copied password is cleared after the
+  account's delay without checking what the clipboard holds, unlike #15 on
+  web: checking would need permission to read everything the user copies.
 - **Conflict handoff is ciphertext-only and tab-bound.** The extension opens
   the configured web origin itself and transfers both encrypted envelopes only
   from that exact tab/origin into the existing resolver. The expiring routing
@@ -145,7 +172,13 @@ authorization; silently overwrite sync conflicts.
   does not weaken or lose the binding. The acknowledgment removes a conflict
   only after the web write succeeds.
 - **Residual risk.** A malicious page can imitate Kryvex visually or inspect a
-  credential after the user deliberately fills it into that page. A malicious
-  co-installed extension with equivalent site access can also observe page DOM.
-  Exact-host matching, click-only fill, isolated UI, and explicit disclosure
-  reduce risk but cannot make an already compromised browser trustworthy.
+  credential after the user deliberately fills it into that page. A page with a
+  login form can tell that Kryvex is installed from the element that holds the
+  icon. The save card shows the username and site of a login just submitted in
+  the same tab, even if the next page belongs to another site; it is a closed
+  shadow root, which page scripts cannot read, but a compromised renderer could.
+  Clipboard managers, including Windows clipboard history, keep their own copy
+  of what was copied. A malicious co-installed extension with equivalent site
+  access can also observe page DOM. Exact-host matching, click-only fill,
+  isolated UI, and explicit disclosure reduce risk but cannot make an already
+  compromised browser trustworthy.
