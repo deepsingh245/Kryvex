@@ -25,7 +25,6 @@ export { initializeKryvexFirebaseNative } from "./appNative";
 
 export {
   confirmVaultRecovery,
-  isWrongAuthSecretError,
   observeAuthState,
   reauthenticateWithAuthSecret,
   reloadAuthenticatedUser,
@@ -39,7 +38,14 @@ export {
 } from "./auth";
 
 export {
+  isConnectionError,
+  isRateLimitError,
+  isWrongAuthSecretError,
+} from "./authErrors";
+
+export {
   observeExtensionAuthState,
+  reauthenticateWithAuthSecretExtension,
   signInWithAuthSecretExtension,
   signOutKryvexExtension,
 } from "./authExtension";
@@ -62,8 +68,11 @@ export { resolveRecoveryEnvelopeForEmail } from "./recovery";
 export {
   createVaultItem,
   fetchVaultItem,
+  fetchVaultItemFromServer,
   fetchVaultItems,
+  fetchVaultItemsFromServer,
   softDeleteVaultItem,
+  subscribeToVaultItemChanges,
   subscribeToVaultItems,
   updateVaultItem,
 } from "./vaultItems";

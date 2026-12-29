@@ -16,10 +16,15 @@ import {
   doc,
   collection,
   getDoc,
+  getDocFromServer,
   getDocs,
+  getDocsFromServer,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
+  Timestamp,
+  where,
   type Firestore,
   type Unsubscribe,
 } from "firebase/firestore";
@@ -116,4 +121,48 @@ export async function softDeleteVaultItem(
   item: Record<string, unknown>,
 ): Promise<void> {
   await updateVaultItem(firestore, uid, itemId, { ...item, deleted: true });
+}
+
+/**
+ * Live updates limited to items written after `changedSince` (null = all).
+ * For clients that restart often, such as the extension's service worker:
+ * attaching costs one read instead of one per vault item. `updatedAt` is a
+ * server timestamp on every write, deletions (tombstones) included.
+ */
+export function subscribeToVaultItemChanges(
+  firestore: Firestore,
+  uid: string,
+  changedSince: Date | null,
+  onNext: (docs: Record<string, unknown>[]) => void,
+  onError: (error: unknown) => void,
+): Unsubscribe {
+  const items = itemsCollection(firestore, uid);
+  return onSnapshot(
+    changedSince
+      ? query(items, where("updatedAt", ">", Timestamp.fromDate(changedSince)))
+      : items,
+    (snap) => onNext(snap.docs.map((d) => d.data())),
+    onError,
+  );
+}
+
+/** Rejects while offline instead of answering from the local cache. */
+export async function fetchVaultItemsFromServer(
+  firestore: Firestore,
+  uid: string,
+): Promise<Record<string, unknown>[]> {
+  const snap = await getDocsFromServer(itemsCollection(firestore, uid));
+  return snap.docs.map((d) => d.data());
+}
+
+/** Rejects while offline instead of answering from the local cache. */
+export async function fetchVaultItemFromServer(
+  firestore: Firestore,
+  uid: string,
+  itemId: string,
+): Promise<Record<string, unknown> | undefined> {
+  const snap = await getDocFromServer(
+    doc(firestore, "users", uid, "items", itemId),
+  );
+  return snap.exists() ? snap.data() : undefined;
 }

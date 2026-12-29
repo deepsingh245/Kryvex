@@ -8,16 +8,26 @@ export type { KryvexFirebaseExtensionServices } from "./appExtension";
 export type { KryvexFirebaseConfig } from "./app";
 
 export {
+  isConnectionError,
+  isRateLimitError,
+  isWrongAuthSecretError,
+} from "./authErrors";
+export {
   observeExtensionAuthState,
+  reauthenticateWithAuthSecretExtension,
   signInWithAuthSecretExtension,
   signOutKryvexExtension,
 } from "./authExtension";
-export { fetchUserProfileDocument } from "./userProfile";
+export {
+  fetchUserProfileDocument,
+  subscribeUserProfileDocument,
+} from "./userProfile";
 export { resolveKdfParamsForEmail } from "./prelogin";
 export {
   createVaultItem,
   fetchVaultItem,
-  fetchVaultItems,
-  subscribeToVaultItems,
+  fetchVaultItemFromServer,
+  fetchVaultItemsFromServer,
+  subscribeToVaultItemChanges,
   updateVaultItem,
 } from "./vaultItems";
