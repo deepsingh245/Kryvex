@@ -5,6 +5,7 @@ export {
   dismissConflict,
   importConflict,
   initialSyncState,
+  isSameWrite,
   rejectLocalWrite,
 } from "./syncState";
 export type {

@@ -16,7 +16,7 @@
  * key-per-item design) — this module has no opinion on encryption at all.
  */
 
-import type { VaultItemDocument } from "@kryvex/types";
+import type { EncryptedEnvelope, VaultItemDocument } from "@kryvex/types";
 
 export type SyncItemStatus = "synced" | "pending" | "conflict";
 
@@ -60,6 +60,39 @@ function omit<T extends object>(
   return next;
 }
 
+function sameEnvelope(a: EncryptedEnvelope, b: EncryptedEnvelope): boolean {
+  return (
+    a.v === b.v &&
+    a.alg === b.alg &&
+    a.nonce === b.nonce &&
+    a.ciphertext === b.ciphertext
+  );
+}
+
+/**
+ * Whether two documents are the very same write, not merely the same
+ * revision. Every encryption draws a fresh random nonce, so two devices
+ * editing the same item can never produce equal envelopes; the plaintext
+ * flags are compared too because favorite/delete changes reuse the existing
+ * ciphertext. Server-assigned timestamps are deliberately ignored.
+ */
+export function isSameWrite(
+  a: VaultItemDocument,
+  b: VaultItemDocument,
+): boolean {
+  return (
+    a.id === b.id &&
+    a.revision === b.revision &&
+    a.type === b.type &&
+    a.deleted === b.deleted &&
+    a.favorite === b.favorite &&
+    a.attachmentRefs.length === b.attachmentRefs.length &&
+    a.attachmentRefs.every((ref, index) => ref === b.attachmentRefs[index]) &&
+    sameEnvelope(a.wrappedItemKey, b.wrappedItemKey) &&
+    sameEnvelope(a.encryptedData, b.encryptedData)
+  );
+}
+
 /** Called right before attempting a local write (create/update/toggle/delete). */
 export function beginLocalWrite(
   state: SyncState,
@@ -92,6 +125,10 @@ export function confirmLocalWrite(state: SyncState, itemId: string): SyncState {
  * compare-and-swap rule (stale revision) — see docs/SYNC_ENGINE.md §7's
  * retry-on-rejection path. `serverDoc` is the current server document,
  * re-fetched by the caller after the rejection.
+ *
+ * If the server already holds exactly this write, an earlier attempt did
+ * land and only its acknowledgement was lost (e.g. the connection dropped),
+ * so it is confirmed rather than reported as a conflict with itself.
  */
 export function rejectLocalWrite(
   state: SyncState,
@@ -100,6 +137,9 @@ export function rejectLocalWrite(
 ): SyncState {
   const pending = state.pendingWrites[itemId];
   if (!pending) return state;
+  if (isSameWrite(pending.localDoc, serverDoc)) {
+    return confirmLocalWrite(state, itemId);
+  }
   return {
     ...state,
     status: { ...state.status, [itemId]: "conflict" },
@@ -136,6 +176,11 @@ export function applyRemoteDoc(
   }
   const pending = state.pendingWrites[incoming.id];
   if (pending) {
+    // Our own write coming back. Firestore delivers it from its local cache
+    // *before* the server has accepted it, so this proves nothing yet: keep
+    // it pending until confirmLocalWrite/rejectLocalWrite settles it.
+    // Confirming here would lose the edit if the server then rejected it.
+    if (isSameWrite(pending.localDoc, incoming)) return state;
     if (incoming.revision > pending.baseRevision) {
       return {
         ...state,

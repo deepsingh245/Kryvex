@@ -94,13 +94,20 @@ effectively write-once this phase. See also: [DATA_MODEL.md](./DATA_MODEL.md),
    b. If not present locally, or incoming revision > local revision: accept,
       decrypt, update local encrypted cache + in-memory/display state.
    c. If incoming revision == local revision: no-op (already synced).
+      This includes the device's own pending write coming back: Firestore
+      delivers it from its local cache *before* the server has accepted it.
+      `isSameWrite` recognises it by its ciphertext envelopes (a fresh random
+      nonce makes them unique per write), and it stays pending until the
+      server answers. It is neither a conflict nor a confirmation.
    d. If local has unsynced pending changes AND incoming revision > the
       revision the local pending change was based on: CONFLICT (see §7).
 4. For each locally pending change (created while offline or mid-edit):
    a. Attempt the write with the revision the client last observed.
    b. If the write succeeds (rule's compare-and-swap passes): mark synced.
-   c. If the write is rejected (rule failure due to stale revision): CONFLICT
-      (see §7) — re-fetch the current server document.
+   c. If the write is rejected (rule failure due to stale revision):
+      re-fetch the current server document. If it is this very write, an
+      earlier attempt arrived and only its answer was lost: mark synced.
+      Otherwise CONFLICT (see §7).
 ```
 
 ## 7. Conflict resolution
@@ -173,8 +180,25 @@ data. Define a deterministic conflict-resolution strategy."
 `apps/extension` serializes the shared `SyncState` beside its encrypted item
 cache in IndexedDB because an MV3 service worker may terminate at any time.
 Pending writes contain only `VaultItemDocument` ciphertext envelopes and
-revision metadata. Worker startup performs a fresh server reconciliation when
-an unlocked session exists; an active worker also uses the Firestore listener.
+revision metadata. State and documents change together in one IndexedDB
+transaction, so overlapping saves, listener updates, and retries cannot
+overwrite each other's bookkeeping.
+
+- **Receiving.** Chrome restarts the worker many times an hour, so it does not
+  re-read the vault each time. It stores the newest server `updatedAt` it has
+  seen and listens from there, with a minute of overlap. A complete read runs
+  on first use, on "Sync now", and weekly; only that can prove that an item was
+  purged on the server.
+- **Sending.** A save is stored first, then sent. After eight seconds without
+  an answer, or offline, it is reported as saved on this device. An alarm
+  retries after 1, 2, 4 … 30 minutes and needs no unlocked vault, since the
+  write is already encrypted.
+- **Stacked offline edits.** If an edit is rejected while the server is still
+  behind the version it was based on, an earlier edit of this device never
+  arrived and nobody else changed the item. The edit is sent again on top of
+  the server's revision instead of being reported as a conflict.
+- **Signing out** deletes the cache. The user is warned first if anything is
+  pending or in conflict, and answers that arrive later are not stored.
 
 The shared `importConflict(state, conflict)` action lets an external ciphertext
 pair enter the normal conflict resolver without changing the Firestore schema.
